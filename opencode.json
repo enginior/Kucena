@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  "permission": {
+    "*": "allow",
+
+    "read": "allow",
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+
+    "edit": "allow",
+
+    "external_directory": "deny",
+
+    "bash": {
+      "*": "allow",
+
+      "git status *": "allow",
+      "git diff *": "allow",
+      "git log *": "allow",
+      "git branch *": "allow",
+
+      "npm install *": "ask",
+      "npm run *": "allow",
+      "npm test *": "allow",
+
+      "npx *": "ask",
+
+      "rm *": "deny",
+      "sudo *": "deny",
+      "su *": "deny",
+
+      "git push *": "deny",
+      "git commit *": "ask"
+    },
+
+    "webfetch": "ask",
+    "websearch": "ask",
+
+    "task": "ask",
+    "skill": "ask",
+
+    "doom_loop": "ask"
+  }
+}
