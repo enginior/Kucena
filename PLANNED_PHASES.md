@@ -4,6 +4,11 @@ Self-hosted Filipino kitchen management app: **Inventory → Recipes → Meal Pl
 
 Stack: Laravel + Blade + Alpine.js + Tailwind CSS + SQLite (dev) → MySQL/MariaDB-ready.
 
+Last updated: 2026-11-30 · Release 1.0.0 · 153 tests passing.
+
+See [CHANGELOG.md](CHANGELOG.md) for what shipped, and [README.md](README.md) for
+setup, deployment, and architecture notes.
+
 ---
 
 ## Phase 1: Project Foundation
@@ -91,20 +96,25 @@ Status: ✅ Complete
 
 ## Future / Non-blocking Features
 
-- [ ] Recipe suggestions from available ingredients
+Shipped early (completed without blocking the MVP):
+
 - [x] "Ready to Cook" / "Almost Ready" filters
 - [x] Expiring soon dashboard
 - [x] Recently cooked history
 - [x] Cook recipe + deduct ingredients
 - [x] Inventory history
+- [x] Recipe import from URLs
+- [x] Favorite recipes
+
+Still open:
+
+- [ ] Recipe suggestions from available ingredients
 - [ ] Grocery receipt OCR
 - [ ] Barcode scanner
 - [ ] External image search
 - [ ] AI-assisted ingredient recognition
-- [x] Recipe import from URLs
 - [ ] Recipe scaling by servings
 - [ ] Pantry/freezer/fridge location tracking
-- [x] Favorite recipes
 
 ---
 

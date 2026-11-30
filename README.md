@@ -1,58 +1,292 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# KuCena
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A self-hosted kitchen manager for Filipino home cooking. It answers three
+questions:
 
-## About Laravel
+- What ingredients do I have?
+- What can I cook with them?
+- What am I planning to cook this week?
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The main flow is **Inventory → Recipes → Meal Plan**. KuCena is intentionally
+smaller than tools like Grocy: no purchase tracking, supplier management, cost
+accounting, or warehouse logic.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Features
 
-## Learning Laravel
+### Meal planner (default page)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- Weekly calendar with Breakfast / Lunch / Dinner slots for each day.
+- Assign, change, or remove a recipe in any slot.
+- Previous / next week navigation.
+- Each planned meal shows its ingredient availability at a glance.
+- Landing page at `/`.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Inventory
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- **Fresh / generic ingredients** — name, category, quantity, unit, optional
+  expiry date, image, and notes.
+- **Packaged / branded products** — product name, brand, barcode, package size,
+  quantity, unit, category, expiry date, and image. Barcode entry is optional
+  and never blocks manual creation.
+- **Quick Add** panel so a new item takes as few steps as possible.
+- Branded products link to a generic ingredient (e.g. *Silver Swan Soy Sauce* →
+  *Soy Sauce*), so recipes match ingredients rather than specific brands.
+- Expiring-soon view and full inventory movement history.
 
-## Agentic Development
+### Recipes
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+- Name, description, image, servings, tags, and ordered instruction steps.
+- Ingredient lines with a generic ingredient reference, quantity, and unit.
+- Availability summary per recipe (`4 / 5 ingredients available`) with a
+  per-ingredient checklist.
+- **Ready to Cook** and **Almost Ready** filters.
+- Favorites.
+- **Cook now** logs a cooked entry and can optionally deduct the used
+  quantities from inventory.
+- **Import from URL** — reads a recipe page's JSON-LD (with an OpenGraph
+  fallback), shows a preview, then saves only after confirmation. Remote
+  requests are guarded against SSRF, and images are pulled through the same
+  optimization pipeline.
+- Recently cooked history.
+
+### Categories
+
+Default categories: Vegetables, Fruits, Meat, Seafood, Eggs & Dairy, Rice &
+Grains, Noodles & Pasta, Condiments & Sauces, Herbs & Spices, Canned &
+Preserved, Bakery, Drinks, Snacks, Packaged Products, Frozen Foods, Household.
+Custom categories can be added, renamed, and deleted from Settings.
+
+### Images
+
+- Upload or reuse a recipe image; manual upload always works without any
+  external provider.
+- Validated MIME types (JPEG, PNG, GIF, WebP) and a 10 MB upload limit.
+- Resized to a 1600 px maximum dimension, converted to WebP, and stored with a
+  generated thumbnail.
+- Files are cleaned up when an image is replaced or the record is deleted.
+
+---
+
+## Stack
+
+| Layer     | Choice                                              |
+| --------- | --------------------------------------------------- |
+| Backend   | Laravel 13, PHP 8.3+                                |
+| Views     | Blade + Alpine.js (no SPA)                          |
+| Styling   | Tailwind CSS 3 (dark theme by default)              |
+| Database  | SQLite for development; MySQL/MariaDB-ready         |
+| Assets    | Vite                                                |
+| Server    | Nginx + PHP-FPM (Debian LXC friendly)               |
+
+---
+
+## Requirements
+
+- PHP 8.3 or newer with `pdo_sqlite`, `gd` (WebP support), `mbstring`, `xml`,
+  `curl`, and `fileinfo`
+- Composer 2
+- Node.js 20+ and npm (only to build assets)
+- SQLite 3
+
+---
+
+## Local setup
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed
+npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`php artisan migrate --seed` creates the default categories and demo data. The
+demo seeder creates a local-only account: `test@example.com` / `password`.
+Change or delete it before exposing the instance.
 
-## Contributing
+For asset hot reloading:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+npm run dev
+```
 
-## Code of Conduct
+### Configuration
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Only the standard Laravel variables are required. Notable ones:
 
-## Security Vulnerabilities
+```dotenv
+APP_NAME=KuCena
+APP_URL=https://kucena.example.com
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+DB_CONNECTION=sqlite        # keep DB_DATABASE unset to use database/database.sqlite
+# DB_CONNECTION=mysql
+# DB_HOST=127.0.0.1
+# DB_DATABASE=kucena
+# DB_USERNAME=kucena
+# DB_PASSWORD=
+
+FILESYSTEM_DISK=local
+```
+
+Uploaded images are written to `storage/app/public/{recipes,inventory,...}` and
+served through the `public/storage` symlink:
+
+```bash
+php artisan storage:link
+```
+
+KuCena has no external API dependency. Recipe import fetches the page you give
+it directly; there is no image search or AI service to configure.
+
+---
+
+## Production deployment (Nginx + PHP-FPM)
+
+```bash
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan storage:link
+php artisan optimize
+```
+
+Minimal Nginx site:
+
+```nginx
+server {
+    listen 80;
+    server_name kucena.example.com;
+    root /var/www/kucena/public;
+
+    index index.php;
+    client_max_body_size 12M;
+
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+```
+
+Give the web server user write access to `storage/` and `bootstrap/cache/`, and
+keep `.env`, `database/*.sqlite`, and `storage/` out of any public web root.
+
+SQLite is a good fit for a single-household LXC. Switch `DB_CONNECTION` to MySQL
+or MariaDB if several users write heavily at the same time.
+
+---
+
+## Testing
+
+```bash
+php artisan test
+```
+
+Coverage focuses on business logic: recipe availability, quantity comparison,
+unit conversion, inventory aggregation, and meal plan assignment. The suite
+currently runs **153 tests / 423 assertions**.
+
+---
+
+## Architecture
+
+Controllers stay thin; business rules live in services:
+
+| Service                     | Responsibility                                          |
+| --------------------------- | ------------------------------------------------------- |
+| `InventoryService`          | Add/update/remove stock, aggregate available quantities |
+| `RecipeAvailabilityService` | Compare recipe lines with inventory, report status      |
+| `UnitConversionService`     | Convert compatible units, reject the rest               |
+| `ImageService`              | Validate, resize, convert, thumbnail, delete images     |
+| `RecipeService`             | Recipe CRUD, ingredient sync, favorites, cooking        |
+| `CookService`               | Log cooked entries and optional stock deduction         |
+| `RecipeImportService`       | Fetch a URL, parse JSON-LD/OpenGraph, build a draft     |
+| `IngredientLineParser`      | Split imported ingredient text into qty/unit/name       |
+
+Supported unit conversions: `kg ↔ g`, `L ↔ ml`, `tsp ↔ ml`, `tbsp ↔ ml`,
+`pcs ↔ pcs`. Anything else (e.g. `cloves → g`) is reported as needing manual
+review rather than guessed — no density conversions in this version.
+
+Key models: `User`, `Category`, `Ingredient`, `Product`, `InventoryItem`,
+`InventoryMovement`, `Recipe`, `RecipeIngredient`, `MealPlan`, `CookedEntry`.
+
+---
+
+## Project layout
+
+```
+app/
+  Http/Controllers/     thin request handlers
+  Models/               Eloquent models
+  Services/             business logic
+resources/
+  js/app.js             Alpine stores (confirm dialog)
+  views/                Blade pages and components
+  css/app.css           Tailwind entrypoint
+database/
+  migrations/           schema
+  seeders/              default categories + demo data
+tests/                  feature and unit tests
+```
+
+---
+
+## Backup & restore
+
+The application data lives in two places:
+
+- `database/database.sqlite` (the database)
+- `storage/app/public/` (uploaded images)
+
+Stop writes (or briefly put the app in maintenance) and copy both. To restore,
+drop them back in place and run `php artisan migrate --force`.
+
+A source archive can be produced without secrets or regenerated files:
+
+```bash
+tar czf kucena-source.tar.gz \
+  --exclude=vendor --exclude=node_modules --exclude=.git \
+  --exclude=.env --exclude='database/*.sqlite*' \
+  --exclude=storage/app/public --exclude=public/build \
+  .
+```
+
+---
+
+## Not implemented (by design)
+
+Recipe suggestions from available ingredients, grocery receipt OCR, barcode
+scanning, external image search, AI ingredient recognition, recipe scaling by
+servings, and pantry/freezer/fridge location tracking. See
+[PLANNED_PHASES.md](PLANNED_PHASES.md) for the phase checklist and
+[CHANGELOG.md](CHANGELOG.md) for release notes.
+
+---
+
+## Privacy
+
+This is a local, single-household tool: no telemetry and no third-party
+services. Do not commit `.env` files, database dumps, or uploaded photos that
+contain identifying information. `.env` and `database/*.sqlite*` are already
+ignored by Git.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT.
