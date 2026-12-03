@@ -175,6 +175,40 @@ class CookingTest extends TestCase
             ->assertSee('Cooked 1 time');
     }
 
+    public function test_cooking_with_scale_deducts_scaled_ingredient_quantities(): void
+    {
+        $recipe = $this->recipe([
+            'name' => 'Adobo',
+            'servings' => 2,
+            'ingredients' => [['name' => 'Chicken', 'quantity' => 0.5, 'unit' => 'kg']],
+        ]);
+
+        $item = $this->stock('Chicken', 2000, 'g');
+
+        $this->actingAs($this->user)
+            ->post(route('recipes.cook', $recipe), [
+                'deduct' => '1',
+                'scale' => '2',
+            ])
+            ->assertRedirect(route('recipes.show', $recipe));
+
+        $this->assertEqualsWithDelta(1000.0, (float) $item->fresh()->quantity, 0.001);
+    }
+
+    public function test_cooking_with_redirect_back_returns_to_referring_page(): void
+    {
+        $recipe = $this->recipe(['name' => 'Sinigang']);
+
+        $this->actingAs($this->user)
+            ->from('/')
+            ->post(route('recipes.cook', $recipe), [
+                'deduct' => '1',
+                'redirect_back' => '1',
+            ])
+            ->assertRedirect('/')
+            ->assertSessionHas('status');
+    }
+
     /**
      * Create a recipe owned by the current user.
      */

@@ -25,7 +25,7 @@
         ingredients: @js($initial),
         addIngredient() { this.ingredients.push({ name: '', quantity: '', unit: '', notes: '' }); },
         removeIngredient(i) { this.ingredients.splice(i, 1); },
-        units: ['pcs','g','kg','ml','L','tsp','tbsp','cloves','bundle','can','bottle'],
+        units: ['pcs','g','kg','ml','L','tsp','tbsp','cup','cloves','bundle','can','bottle'],
     }"
     class="space-y-6"
 >
@@ -67,10 +67,16 @@
             </button>
         </div>
 
+        <datalist id="ingredient-suggestions">
+            @foreach ($ingredientNames ?? [] as $ingName)
+                <option value="{{ $ingName }}"></option>
+            @endforeach
+        </datalist>
+
         <div class="space-y-2">
             <template x-for="(ing, i) in ingredients" :key="i">
                 <div class="flex flex-col sm:flex-row gap-2 p-2 rounded-lg bg-zinc-800/50 border border-zinc-800">
-                    <input type="text" x-model="ingredients[i].name" :name="`ingredients[${i}][name]`" required placeholder="Ingredient" class="flex-1 rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm" />
+                    <input type="text" x-model="ingredients[i].name" :name="`ingredients[${i}][name]`" list="ingredient-suggestions" required placeholder="Ingredient" class="flex-1 rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm" />
                     <input type="number" step="any" min="0" x-model="ingredients[i].quantity" :name="`ingredients[${i}][quantity]`" placeholder="Qty" class="w-24 rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm" />
                     <input type="text" x-model="ingredients[i].unit" :name="`ingredients[${i}][unit]`" :list="`unit-list-${i}`" placeholder="Unit" class="w-24 rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm" />
                     <datalist :id="`unit-list-${i}`">

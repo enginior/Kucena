@@ -17,7 +17,7 @@
 
     <div class="mb-6 flex flex-wrap items-center gap-3">
         <div class="flex-grow sm:flex-grow-0">
-            <x-search-bar :action="route('inventory.products.index')" placeholder="Search products…" />
+            <x-search-bar :action="route('inventory.products.index')" placeholder="Search by name, brand, or barcode…" />
         </div>
         <p class="text-sm text-zinc-500">{{ $products->total() }} product(s)</p>
     </div>

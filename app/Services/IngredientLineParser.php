@@ -40,7 +40,7 @@ class IngredientLineParser
         'bottle' => 'bottle', 'bottles' => 'bottle',
         'pack' => 'pack', 'packs' => 'pack', 'package' => 'pack', 'packages' => 'pack',
         'packet' => 'pack', 'packets' => 'pack', 'sachet' => 'sachet', 'sachets' => 'sachet',
-        'bundle' => 'bundle', 'bundles' => 'bundle',
+        'bundle' => 'bundle', 'bundles' => 'bundle', 'bunch' => 'bundle', 'bunches' => 'bundle',
         'stalk' => 'stalk', 'stalks' => 'stalk',
         'slice' => 'slice', 'slices' => 'slice',
         'head' => 'head', 'heads' => 'head',
@@ -50,6 +50,11 @@ class IngredientLineParser
         'oz' => 'oz', 'ounce' => 'oz', 'ounces' => 'oz',
         'lb' => 'lb', 'lbs' => 'lb', 'pound' => 'lb', 'pounds' => 'lb',
     ];
+
+    /**
+     * Trailing single-word prep/cut descriptors extracted into notes.
+     */
+    private const PREP_WORDS = 'quartered|halved|cubed|diced|minced|chopped|sliced|crushed|peeled|julienned|shredded|grated|crumbled|drained|rinsed|cleaned|trimmed|wedged|beaten|whisked|melted|softened|toasted|optional';
 
     /**
      * Parse one ingredient line into name/quantity/unit/notes.
@@ -67,8 +72,14 @@ class IngredientLineParser
         [$quantity, $rest] = $this->extractQuantity($normalized);
 
         $unit = null;
+        $notes = [];
 
         if ($quantity !== null) {
+            if (preg_match('/^\(([^)]+)\)\s*/', $rest, $m)) {
+                $notes[] = $m[1];
+                $rest = substr($rest, strlen($m[0]));
+            }
+
             $parts = explode(' ', $rest, 2);
             $candidate = strtolower(rtrim($parts[0], ".,;:()"));
 
@@ -78,14 +89,80 @@ class IngredientLineParser
             }
         }
 
+        [$rest, $extractedNotes] = $this->extractDescriptions($rest, $quantity !== null);
+        $notes = array_merge($notes, $extractedNotes);
+
         $name = $this->cleanName($rest);
 
+        if ($name === '') {
+            $name = $original;
+            $notes = [];
+        }
+
         return [
-            'name' => $name !== '' ? $name : $original,
+            'name' => $name,
             'quantity' => $quantity ?? 0.0,
             'unit' => $unit,
-            'notes' => null,
+            'notes' => $this->formatNotes($notes),
         ];
+    }
+
+    /**
+     * Separate parenthetical, comma-delimited, and trailing prep/cut
+     * descriptions from the core ingredient name.
+     *
+     * @return array{0: string, 1: array<int, string>}
+     */
+    protected function extractDescriptions(string $text, bool $hasQuantity): array
+    {
+        $notes = [];
+
+        if (preg_match_all('/\(([^)]+)\)/', $text, $matches)) {
+            foreach ($matches[1] as $paren) {
+                $notes[] = $paren;
+            }
+            $text = trim(preg_replace('/\s*\([^)]+\)\s*/', ' ', $text) ?? $text);
+        }
+
+        if (str_contains($text, ',')) {
+            [$beforeComma, $afterComma] = array_map('trim', explode(',', $text, 2));
+
+            if ($beforeComma !== '' && $afterComma !== '') {
+                $text = $beforeComma;
+                $notes[] = $afterComma;
+            }
+        }
+
+        if ($hasQuantity) {
+            if (preg_match('/^(.+?)\s+((?:cut|sliced|chopped|diced|torn|broken)\s+into\b.+|(?:peeled|seeded|stemmed|cored|halved|trimmed|cleaned|washed)\s+and\s+.+)$/i', $text, $m)) {
+                $text = trim($m[1]);
+                $notes[] = trim($m[2]);
+            }
+
+            $prepPattern = '/^(.+?)\s+((?:'.self::PREP_WORDS.')(?:\s*(?:,|and)\s*(?:'.self::PREP_WORDS.'))*)$/i';
+            if (preg_match($prepPattern, $text, $m)) {
+                $text = trim($m[1]);
+                $notes[] = trim($m[2]);
+            }
+        }
+
+        return [$text, $notes];
+    }
+
+    /**
+     * Clean, deduplicate, and join extracted prep notes into a single string.
+     *
+     * @param  array<int, string>  $notes
+     */
+    protected function formatNotes(array $notes): ?string
+    {
+        $cleaned = collect($notes)
+            ->map(fn (string $note) => trim($note, " \t.,;:-–—"))
+            ->filter()
+            ->unique(fn (string $note) => mb_strtolower($note))
+            ->values();
+
+        return $cleaned->isEmpty() ? null : $cleaned->implode(', ');
     }
 
     /**

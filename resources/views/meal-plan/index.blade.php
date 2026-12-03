@@ -9,11 +9,14 @@
 
     <div
         x-data="{
-            picker: { open: false, date: '', type: '' },
+            showSnacks: {{ ($hasSnacks ?? false) ? 'true' : 'false' }},
+            picker: { open: false, date: '', type: '', query: '' },
             openPicker(date, type) {
                 this.picker.date = date;
                 this.picker.type = type;
+                this.picker.query = '';
                 this.picker.open = true;
+                this.$nextTick(() => this.$refs.pickerSearch?.focus());
             },
         }"
         class="space-y-4"
@@ -24,7 +27,13 @@
             </div>
         @endif
 
-        <div class="flex items-center justify-between">
+        @if (session('warning'))
+            <div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm">
+                {{ session('warning') }}
+            </div>
+        @endif
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <a href="{{ route('meal-plan.index', ['week' => $prevWeek->format('Y-m-d')]) }}"
                    class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition" title="Previous week">
@@ -46,9 +55,16 @@
                 </a>
             </div>
 
-            @if ($recipes->isEmpty())
-                <a href="{{ route('recipes.create') }}" class="text-sm font-medium text-emerald-400 hover:text-emerald-300">+ Create a recipe first</a>
-            @endif
+            <div class="flex items-center gap-3">
+                <button type="button" @click="showSnacks = !showSnacks"
+                        class="text-xs px-3 py-1.5 rounded-lg border transition"
+                        :class="showSnacks ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'">
+                    Snacks / Merienda
+                </button>
+                @if ($recipes->isEmpty())
+                    <a href="{{ route('recipes.create') }}" class="text-sm font-medium text-emerald-400 hover:text-emerald-300">+ Create a recipe first</a>
+                @endif
+            </div>
         </div>
 
         @php
@@ -61,12 +77,12 @@
                 'breakfast' => ['Breakfast', '☕'],
                 'lunch' => ['Lunch', '🍱'],
                 'dinner' => ['Dinner', '🍽'],
+                'snack' => ['Snack', '🥪'],
             ];
         @endphp
 
-        <div class="overflow-x-auto -mx-1">
-            <div class="grid grid-cols-7 gap-2 min-w-[1100px]">
-                @foreach ($days as $day)
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 lg:gap-2">
+            @foreach ($days as $day)
                     <div class="min-w-0">
                         <div class="sticky top-0 text-center rounded-xl border border-zinc-800 bg-zinc-900 py-2 mb-2 {{ $day->isToday() ? 'border-emerald-500/40' : '' }}">
                             <div class="text-xs text-zinc-500 uppercase tracking-wide">{{ $day->format('D') }}</div>
@@ -76,11 +92,22 @@
                         <div class="space-y-2">
                             @foreach ($mealTypes as $type => [$label, $icon])
                                 @php $plan = $bySlot[$day->format('Y-m-d').'|'.$type] ?? null; @endphp
-                                <div class="bg-zinc-900 rounded-xl border border-zinc-800 p-2 min-h-[88px] flex flex-col">
+                                <div @if ($type === 'snack') x-show="showSnacks" x-cloak @endif
+                                     class="bg-zinc-900 rounded-xl border border-zinc-800 p-2 min-h-[88px] flex flex-col">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="text-[10px] uppercase tracking-wide text-zinc-500">{{ $label }}</span>
                                         @if ($plan)
                                             <div class="flex items-center gap-1">
+                                                <button type="button"
+                                                    @click="$store.confirm.ask({
+                                                        title: 'Cook {{ addslashes($plan->recipe->name) }}?',
+                                                        message: 'Log this meal as cooked and deduct available ingredients from inventory?',
+                                                        confirmLabel: 'Cook now',
+                                                        tone: 'primary',
+                                                    }).then(ok => ok && document.getElementById('cook-plan-{{ $plan->id }}').submit())"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 transition" title="Cook now">
+                                                    Cook
+                                                </button>
                                                 <button type="button" @click="openPicker('{{ $day->format('Y-m-d') }}', '{{ $type }}')"
                                                     class="text-zinc-500 hover:text-emerald-400" title="Change">
                                                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" /></svg>
@@ -120,15 +147,61 @@
                         </div>
                     </div>
                 @endforeach
-            </div>
         </div>
 
-        {{-- Remove form rendered per planned meal (kept above the modal) --}}
+        @if ($plans->isNotEmpty())
+            <div class="bg-zinc-900 rounded-xl border border-zinc-800 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-semibold text-white">Missing for This Week's Meals</h3>
+                    @if (! empty($weeklyMissing))
+                        <span class="text-xs text-zinc-500">{{ count($weeklyMissing) }} {{ Str::plural('ingredient', count($weeklyMissing)) }}</span>
+                    @endif
+                </div>
+
+                @if (empty($weeklyMissing))
+                    <p class="text-sm text-emerald-400">You have all ingredients on hand for this week's planned meals.</p>
+                @else
+                    <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        @foreach ($weeklyMissing as $item)
+                            @php
+                                $badge = match ($item['status']) {
+                                    'missing' => ['bg-red-500/10 text-red-300 border-red-500/30', 'Missing'],
+                                    'insufficient' => ['bg-amber-500/10 text-amber-300 border-amber-500/30', 'Short'],
+                                    default => ['bg-sky-500/10 text-sky-300 border-sky-500/30', 'Review'],
+                                };
+                            @endphp
+                            <li class="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-800/40 px-3 py-2 text-sm">
+                                <div class="min-w-0">
+                                    <div class="font-medium text-white truncate">{{ $item['name'] }}</div>
+                                    <div class="text-xs text-zinc-400">
+                                        @if ($item['status'] === 'manual')
+                                            Need {{ $item['required'] }} {{ $item['unit'] }}
+                                        @elseif ($item['status'] === 'insufficient')
+                                            Short {{ $item['missing'] }} {{ $item['unit'] }} (have {{ $item['available'] }} / {{ $item['required'] }})
+                                        @else
+                                            Need {{ $item['missing'] }} {{ $item['unit'] }}
+                                        @endif
+                                    </div>
+                                </div>
+                                <span class="text-xs px-2 py-0.5 rounded-full border shrink-0 {{ $badge[0] }}">{{ $badge[1] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
+
+        {{-- Remove & cook forms rendered per planned meal (kept above the modal) --}}
         <div class="hidden">
             @foreach ($plans as $p)
                 <form id="remove-plan-{{ $p->id }}" method="POST" action="{{ route('meal-plan.destroy', $p) }}">
                     @csrf
                     @method('DELETE')
+                </form>
+                <form id="cook-plan-{{ $p->id }}" method="POST" action="{{ route('recipes.cook', $p->recipe) }}">
+                    @csrf
+                    <input type="hidden" name="deduct" value="1">
+                    <input type="hidden" name="redirect_back" value="1">
                 </form>
             @endforeach
         </div>
@@ -141,15 +214,30 @@
                     <div class="flex items-center justify-between p-4 border-b border-zinc-800">
                         <div>
                             <h3 class="font-semibold text-white">Choose a Meal</h3>
-                            <p x-text="picker.date" class="text-sm text-zinc-400"></p>
+                            <p class="text-sm text-zinc-400">
+                                <span x-text="picker.date"></span>
+                                <span x-show="picker.type" class="capitalize"> · <span x-text="picker.type"></span></span>
+                            </p>
                         </div>
                         <button type="button" @click="picker.open = false" class="text-zinc-400 hover:text-white text-2xl leading-none">&times;</button>
                     </div>
 
+                    @if ($recipes->isNotEmpty())
+                        <div class="px-4 pt-3">
+                            <input type="search" x-ref="pickerSearch" x-model="picker.query" placeholder="Search recipes…"
+                                   class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:ring-emerald-500">
+                        </div>
+                    @endif
+
                     <div class="p-4 max-h-[60vh] overflow-y-auto space-y-2">
                         @forelse ($recipes as $recipe)
-                            @php $a = $availability[$recipe->id] ?? ['available_count' => 0, 'total' => 0, 'ready' => false]; @endphp
-                            <form method="POST" action="{{ route('meal-plan.store') }}" class="flex items-center gap-3 p-2 rounded-lg hover:bg-zinc-800/40 transition">
+                            @php
+                                $a = $availability[$recipe->id] ?? ['available_count' => 0, 'total' => 0, 'ready' => false];
+                                $searchHaystack = strtolower($recipe->name.' '.implode(' ', $recipe->tags ?? []));
+                            @endphp
+                            <form method="POST" action="{{ route('meal-plan.store') }}"
+                                  x-show="!picker.query.trim() || {{ Js::from($searchHaystack) }}.includes(picker.query.trim().toLowerCase())"
+                                  class="flex items-center gap-3 p-2 rounded-lg hover:bg-zinc-800/40 transition">
                                 @csrf
                                 <input type="hidden" name="recipe_id" value="{{ $recipe->id }}">
                                 <input type="hidden" name="meal_date" :value="picker.date">

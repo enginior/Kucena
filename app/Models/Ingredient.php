@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Ingredient extends Model
 {
@@ -36,5 +37,41 @@ class Ingredient extends Model
     {
         return $this->belongsToMany(Recipe::class, 'recipe_ingredients')
             ->withPivot('quantity', 'unit', 'notes');
+    }
+
+    /**
+     * Find an ingredient case-insensitively by trimmed name (falling back to
+     * singular/plural matches against existing ingredients), or create it.
+     */
+    public static function findOrCreateByName(string $name, array $attributes = []): self
+    {
+        $clean = trim($name);
+        $lower = mb_strtolower($clean);
+
+        $existing = static::whereRaw('LOWER(name) = ?', [$lower])->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        if (mb_strlen($clean) >= 3) {
+            $variants = collect([Str::singular($clean), Str::plural($clean)])
+                ->map(fn (string $variant) => mb_strtolower(trim($variant)))
+                ->filter(fn (string $variant) => $variant !== '' && $variant !== $lower)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($variants !== []) {
+                $placeholders = implode(',', array_fill(0, count($variants), '?'));
+                $variantMatch = static::whereRaw("LOWER(name) IN ({$placeholders})", $variants)->first();
+
+                if ($variantMatch) {
+                    return $variantMatch;
+                }
+            }
+        }
+
+        return static::create(array_merge($attributes, ['name' => $clean]));
     }
 }

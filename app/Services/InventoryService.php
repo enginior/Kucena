@@ -35,6 +35,8 @@ class InventoryService
             $data['product_id'] = null;
         }
 
+        $data['unit'] = $this->resolveDefaultUnit($data);
+
         $item = InventoryItem::create($this->extractItemFields($data));
 
         if ((float) $item->quantity > 0) {
@@ -58,6 +60,7 @@ class InventoryService
         }
 
         $data['user_id'] = $data['user_id'] ?? $item->user_id;
+        $data['unit'] = $this->resolveDefaultUnit($data);
         $beforeQuantity = (float) $item->quantity;
 
         if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
@@ -124,6 +127,32 @@ class InventoryService
     }
 
     /**
+     * Adjust an inventory item's quantity by a signed delta (clamped at 0)
+     * and record the stock movement.
+     */
+    public function adjustQuantity(InventoryItem $item, float $delta): InventoryItem
+    {
+        $before = (float) $item->quantity;
+        $after = max(0.0, round($before + $delta, 3));
+        $applied = round($after - $before, 3);
+
+        if ($applied !== 0.0) {
+            $item->update(['quantity' => $after]);
+
+            $this->recordMovement(
+                $item,
+                'updated',
+                $applied,
+                sprintf('Quantity adjusted from %s to %s', $before, $after),
+                null,
+                $after,
+            );
+        }
+
+        return $item;
+    }
+
+    /**
      * Inventory items with stock on hand that expire within the given window,
      * including anything already expired. Soonest expiry first.
      */
@@ -173,35 +202,40 @@ class InventoryService
     {
         $userId = $user?->id;
 
-        $ingredients = Ingredient::query()
+        $directSums = InventoryItem::query()
+            ->whereNotNull('ingredient_id')
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->selectRaw('ingredient_id, SUM(quantity) as total')
+            ->groupBy('ingredient_id')
+            ->pluck('total', 'ingredient_id');
+
+        $productSums = InventoryItem::query()
+            ->join('products', 'products.id', '=', 'inventory_items.product_id')
+            ->whereNotNull('products.ingredient_id')
+            ->when($userId, fn ($q) => $q->where('inventory_items.user_id', $userId))
+            ->selectRaw('products.ingredient_id as ingredient_id, SUM(inventory_items.quantity) as total')
+            ->groupBy('products.ingredient_id')
+            ->pluck('total', 'ingredient_id');
+
+        $ingredientIds = $directSums->keys()
+            ->merge($productSums->keys())
+            ->unique()
+            ->values();
+
+        if ($ingredientIds->isEmpty()) {
+            return new Collection;
+        }
+
+        return Ingredient::query()
             ->with('category')
-            ->where(function ($q) use ($userId) {
-                $q->whereHas('inventoryItems', function ($qi) use ($userId) {
-                    $qi->when($userId, fn ($query) => $query->where('user_id', $userId));
-                })
-                    ->orWhereHas('products.inventoryItems', function ($qp) use ($userId) {
-                        $qp->when($userId, fn ($query) => $query->where('user_id', $userId));
-                    });
-            })
-            ->get();
+            ->whereIn('id', $ingredientIds)
+            ->get()
+            ->map(function (Ingredient $ingredient) use ($directSums, $productSums) {
+                $ingredient->available_quantity = (float) ($directSums[$ingredient->id] ?? 0)
+                    + (float) ($productSums[$ingredient->id] ?? 0);
 
-        return $ingredients->map(function (Ingredient $ingredient) use ($userId) {
-            $direct = $ingredient->inventoryItems()
-                ->when($userId, fn ($q) => $q->where('user_id', $userId))
-                ->sum('quantity');
-
-            $viaProducts = Product::query()
-                ->where('ingredient_id', $ingredient->id)
-                ->get()
-                ->map(fn ($product) => $product->inventoryItems()
-                    ->when($userId, fn ($q) => $q->where('user_id', $userId))
-                    ->sum('quantity'))
-                ->sum();
-
-            $ingredient->available_quantity = $direct + $viaProducts;
-
-            return $ingredient;
-        });
+                return $ingredient;
+            });
     }
 
     /**
@@ -236,15 +270,33 @@ class InventoryService
             return null;
         }
 
-        $ingredient = Ingredient::firstOrCreate(
-            ['name' => $name],
-            [
-                'category_id' => $data['category_id'] ?? null,
-                'unit' => $data['unit'] ?? null,
-            ]
-        );
+        $ingredient = Ingredient::findOrCreateByName($name, [
+            'category_id' => $data['category_id'] ?? null,
+            'unit' => $data['unit'] ?? null,
+        ]);
 
         return $ingredient->id;
+    }
+
+    /**
+     * Resolve the unit for an inventory item, falling back to the linked
+     * ingredient's default unit when no explicit unit was provided.
+     */
+    protected function resolveDefaultUnit(array $data): ?string
+    {
+        if (isset($data['unit']) && trim((string) $data['unit']) !== '') {
+            return trim((string) $data['unit']);
+        }
+
+        if (! empty($data['ingredient_id'])) {
+            return Ingredient::find($data['ingredient_id'])?->unit;
+        }
+
+        if (! empty($data['product_id'])) {
+            return Product::with('ingredient')->find($data['product_id'])?->ingredient?->unit;
+        }
+
+        return null;
     }
 
     /**
@@ -294,6 +346,7 @@ class InventoryService
             'product_id' => $data['product_id'] ?? null,
             'quantity' => $data['quantity'] ?? 0,
             'unit' => $data['unit'] ?? null,
+            'location' => $data['location'] ?? null,
             'expiration_date' => $data['expiration_date'] ?? null,
             'image' => $data['image'] ?? null,
             'notes' => $data['notes'] ?? null,

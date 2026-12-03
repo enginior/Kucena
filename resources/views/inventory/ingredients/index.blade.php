@@ -41,7 +41,22 @@
             </div>
             <div>
                 <x-input-label for="unit" :value="__('Default Unit')" />
-                <x-text-input id="unit" name="unit" type="text" class="mt-1 block w-full" placeholder="pcs" />
+                <x-text-input id="unit" name="unit" type="text" class="mt-1 block w-full" placeholder="pcs" list="ingredient-unit-suggestions" />
+                <datalist id="ingredient-unit-suggestions">
+                    <option value="pcs"></option>
+                    <option value="piece"></option>
+                    <option value="g"></option>
+                    <option value="kg"></option>
+                    <option value="ml"></option>
+                    <option value="L"></option>
+                    <option value="tsp"></option>
+                    <option value="tbsp"></option>
+                    <option value="cup"></option>
+                    <option value="cloves"></option>
+                    <option value="bundle"></option>
+                    <option value="can"></option>
+                    <option value="bottle"></option>
+                </datalist>
             </div>
             <div class="sm:col-span-4 flex justify-end">
                 <x-primary-button>{{ __('Add Ingredient') }}</x-primary-button>
@@ -119,7 +134,7 @@
                             </div>
                             <div>
                                 <x-input-label for="unit" :value="__('Default Unit')" />
-                                <x-text-input id="unit" name="unit" type="text" class="mt-1 block w-full" value="{{ $ingredient->unit }}" />
+                                <x-text-input id="unit" name="unit" type="text" class="mt-1 block w-full" value="{{ $ingredient->unit }}" list="ingredient-unit-suggestions" />
                             </div>
                             <div class="flex justify-end gap-3 pt-2">
                                 <x-secondary-button type="button" @click="editing = false">{{ __('Cancel') }}</x-secondary-button>

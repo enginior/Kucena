@@ -166,4 +166,71 @@ class RecipeCrudTest extends TestCase
         $this->assertEquals(1, $result['total']);
         $this->assertEquals('missing', $result['ingredients'][0]['status']);
     }
+
+    public function test_creating_a_recipe_matches_ingredients_case_insensitively_for_availability()
+    {
+        $garlic = Ingredient::create(['name' => 'Garlic']);
+        InventoryItem::create([
+            'user_id' => $this->user->id,
+            'ingredient_id' => $garlic->id,
+            'quantity' => 6,
+            'unit' => 'cloves',
+        ]);
+
+        $this->actingAs($this->user)
+            ->post(route('recipes.store'), [
+                'name' => 'Garlic Butter',
+                'ingredients' => [
+                    ['name' => 'garlic', 'quantity' => '4', 'unit' => 'cloves', 'notes' => 'minced'],
+                ],
+            ])
+            ->assertRedirect('/recipes');
+
+        $this->assertSame(1, Ingredient::count());
+
+        $recipe = Recipe::where('name', 'Garlic Butter')->firstOrFail();
+        $summary = app(RecipeAvailabilityService::class)->summarize($recipe, $this->user);
+
+        $this->assertSame(1, $summary['available_count']);
+        $this->assertSame('available', $summary['ingredients'][0]['status']);
+    }
+
+    public function test_recipe_show_displays_ingredient_notes()
+    {
+        $recipe = app(RecipeService::class)->create([
+            'name' => 'Adobo',
+            'ingredients' => [
+                ['name' => 'Garlic', 'quantity' => 4, 'unit' => 'cloves', 'notes' => 'crushed finely'],
+            ],
+        ], $this->user);
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.show', $recipe))
+            ->assertOk()
+            ->assertSee('crushed finely');
+    }
+
+    public function test_recipe_create_and_edit_render_ingredient_suggestions_datalist()
+    {
+        Ingredient::create(['name' => 'Calamansi']);
+
+        $recipe = app(RecipeService::class)->create([
+            'name' => 'Bistek',
+            'ingredients' => [
+                ['name' => 'Calamansi', 'quantity' => 3, 'unit' => 'pcs'],
+            ],
+        ], $this->user);
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.create'))
+            ->assertOk()
+            ->assertSee('<datalist id="ingredient-suggestions">', false)
+            ->assertSee('<option value="Calamansi">', false);
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.edit', $recipe))
+            ->assertOk()
+            ->assertSee('<datalist id="ingredient-suggestions">', false)
+            ->assertSee('<option value="Calamansi">', false);
+    }
 }

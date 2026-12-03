@@ -13,11 +13,16 @@ class ProductController extends Controller
 {
     public function index(Request $request): View
     {
+        $search = trim((string) $request->query('q'));
+
         $products = Product::query()
             ->with(['ingredient', 'category'])
             ->when(
-                $request->filled('q'),
-                fn ($q) => $q->where('name', 'like', '%'.$request->get('q').'%')
+                $search !== '',
+                fn ($q) => $q->where(fn ($query) => $query
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('brand', 'like', '%'.$search.'%')
+                    ->orWhere('barcode', 'like', '%'.$search.'%'))
             )
             ->orderBy('name')
             ->paginate(24)

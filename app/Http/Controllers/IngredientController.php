@@ -37,10 +37,7 @@ class IngredientController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        Ingredient::firstOrCreate(
-            ['name' => trim($data['name'])],
-            $data
-        );
+        Ingredient::findOrCreateByName($data['name'], $data);
 
         return back()->with('status', 'Ingredient added.');
     }

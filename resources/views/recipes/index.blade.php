@@ -33,6 +33,10 @@
                class="px-3 py-1.5 rounded-full text-sm border transition {{ $filter === 'all' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700' }}">
                 All Recipes
             </a>
+            <a href="{{ route('recipes.index', ['filter' => 'suggested', 'q' => request('q')]) }}"
+               class="px-3 py-1.5 rounded-full text-sm border transition {{ $filter === 'suggested' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700' }}">
+                Suggested
+            </a>
             <a href="{{ route('recipes.index', ['filter' => 'favorites', 'q' => request('q')]) }}"
                class="px-3 py-1.5 rounded-full text-sm border transition {{ $filter === 'favorites' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700' }}">
                 ★ Favorites
@@ -56,6 +60,8 @@
             <h3 class="text-lg font-semibold text-white">
                 @if (request()->filled('q'))
                     No recipes match "{{ request('q') }}"
+                @elseif ($filter === 'suggested')
+                    No recipe suggestions right now
                 @elseif ($filter === 'favorites')
                     No favorites yet
                 @elseif ($filter === 'ready')
@@ -133,6 +139,13 @@
                                 <span>Serves {{ $recipe->servings }}</span>
                             @endif
                         </div>
+                        @if (! empty($suggestions[$recipe->id]['expiring_matches'] ?? []))
+                            <div class="mt-2">
+                                <span class="inline-block text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                    Uses expiring: {{ implode(', ', array_slice($suggestions[$recipe->id]['expiring_matches'], 0, 3)) }}
+                                </span>
+                            </div>
+                        @endif
                         @if ($recipe->tags)
                             <div class="mt-2 flex flex-wrap gap-1">
                                 @foreach (array_slice($recipe->tags, 0, 3) as $tag)

@@ -37,7 +37,6 @@ class ImageServiceTest extends TestCase
         $image = @imagecreatefromstring($data);
         $this->assertNotFalse($image);
         $this->assertLessThanOrEqual(ImageService::MAX_DIMENSION, max(imagesx($image), imagesy($image)));
-        imagedestroy($image);
     }
 
     public function test_it_generates_a_thumbnail(): void
@@ -57,7 +56,6 @@ class ImageServiceTest extends TestCase
         $image = @imagecreatefromstring($data);
         $this->assertNotFalse($image);
         $this->assertLessThanOrEqual(ImageService::THUMB_DIMENSION, max(imagesx($image), imagesy($image)));
-        imagedestroy($image);
     }
 
     public function test_it_keeps_small_images_at_original_size(): void
@@ -74,7 +72,6 @@ class ImageServiceTest extends TestCase
         $this->assertNotFalse($image);
         $this->assertSame(120, imagesx($image));
         $this->assertSame(80, imagesy($image));
-        imagedestroy($image);
     }
 
     public function test_delete_removes_main_image_and_thumbnail(): void

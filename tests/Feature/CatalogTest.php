@@ -98,4 +98,61 @@ class CatalogTest extends TestCase
         $this->delete(route('settings.categories.destroy', $category))->assertRedirect();
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
+
+    public function test_products_index_searches_by_brand_and_barcode()
+    {
+        Product::create([
+            'name' => 'Soy Sauce Bottle',
+            'brand' => 'Silver Swan',
+            'barcode' => '4800011223344',
+        ]);
+        Product::create([
+            'name' => 'Cane Vinegar',
+            'brand' => 'Datu Puti',
+            'barcode' => '4800099887766',
+        ]);
+
+        $this->actingAs($this->user)
+            ->get(route('inventory.products.index', ['q' => 'Silver Swan']))
+            ->assertOk()
+            ->assertSee('Soy Sauce Bottle')
+            ->assertDontSee('Cane Vinegar');
+
+        $this->actingAs($this->user)
+            ->get(route('inventory.products.index', ['q' => '4800099887766']))
+            ->assertOk()
+            ->assertSee('Cane Vinegar')
+            ->assertDontSee('Soy Sauce Bottle');
+    }
+
+    public function test_category_supports_optional_parent_and_rejects_self_parenting()
+    {
+        $produce = Category::create(['name' => 'Vegetables']);
+
+        $this->actingAs($this->user)
+            ->post(route('settings.categories.store'), [
+                'name' => 'Leafy Greens',
+                'parent_id' => $produce->id,
+            ])
+            ->assertRedirect();
+
+        $leafy = Category::where('name', 'Leafy Greens')->firstOrFail();
+        $this->assertSame($produce->id, $leafy->parent_id);
+
+        $this->actingAs($this->user)
+            ->put(route('settings.categories.update', $leafy), [
+                'name' => 'Leafy Greens',
+                'parent_id' => $leafy->id,
+            ])
+            ->assertSessionHasErrors('parent_id');
+
+        $this->actingAs($this->user)
+            ->put(route('settings.categories.update', $leafy), [
+                'name' => 'Leafy Greens',
+                'parent_id' => '',
+            ])
+            ->assertRedirect(route('settings.index'));
+
+        $this->assertNull($leafy->fresh()->parent_id);
+    }
 }

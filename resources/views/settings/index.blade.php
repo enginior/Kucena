@@ -2,9 +2,14 @@
     <x-slot name="title">{{ __('Settings') }}</x-slot>
 
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-white leading-tight">
-            {{ __('Settings') }}
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-semibold text-xl text-white leading-tight">
+                {{ __('Settings') }}
+            </h2>
+            <a href="{{ route('about') }}">
+                <x-secondary-button type="button">{{ __('About & Guide') }}</x-secondary-button>
+            </a>
+        </div>
     </x-slot>
 
     @if (session('status'))
@@ -19,10 +24,16 @@
             <h3 class="text-lg font-semibold text-white mb-1">Categories</h3>
             <p class="text-sm text-zinc-400 mb-4">Create custom categories or manage existing ones for your ingredients and products.</p>
 
-            <form method="POST" action="{{ route('settings.categories.store') }}" class="flex gap-3 max-w-md mb-6">
+            <form method="POST" action="{{ route('settings.categories.store') }}" class="flex flex-col sm:flex-row gap-3 max-w-2xl mb-6">
                 @csrf
                 <x-text-input name="name" type="text" class="w-full" placeholder="New category name" required />
-                <x-primary-button>{{ __('Add') }}</x-primary-button>
+                <select name="parent_id" aria-label="Parent category" class="w-full sm:w-56 rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 text-sm">
+                    <option value="">— Top-level category —</option>
+                    @foreach ($categories as $cat)
+                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                    @endforeach
+                </select>
+                <x-primary-button class="shrink-0">{{ __('Add') }}</x-primary-button>
             </form>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -32,6 +43,9 @@
                         <div class="flex-1 min-w-0">
                             <span class="block font-medium text-white truncate">{{ $category->name }}</span>
                             <span class="text-xs text-zinc-500">
+                                @if ($category->parent)
+                                    in {{ $category->parent->name }} ·
+                                @endif
                                 {{ $category->ingredients_count + $category->products_count }} items
                             </span>
                         </div>
@@ -54,15 +68,28 @@
                             </form>
                         </div>
 
-                        <!-- Inline rename modal -->
+                        <!-- Inline edit modal -->
                         <div x-show="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
                             <div class="fixed inset-0 bg-black/70" @click="editing = false"></div>
                             <form method="POST" action="{{ route('settings.categories.update', $category) }}"
                                   class="relative bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-6 w-full max-w-sm space-y-4">
                                 @csrf
                                 @method('PUT')
-                                <h4 class="text-lg font-semibold text-white">Rename Category</h4>
-                                <x-text-input name="name" type="text" class="w-full" value="{{ $category->name }}" required />
+                                <h4 class="text-lg font-semibold text-white">Edit Category</h4>
+                                <div>
+                                    <x-input-label :value="__('Name')" />
+                                    <x-text-input name="name" type="text" class="mt-1 w-full" value="{{ $category->name }}" required />
+                                </div>
+                                <div>
+                                    <x-input-label :value="__('Parent Category')" />
+                                    <select name="parent_id" class="mt-1 w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100 text-sm">
+                                        <option value="">— Top-level category —</option>
+                                        @foreach ($categories as $parentOption)
+                                            @continue($parentOption->id === $category->id)
+                                            <option value="{{ $parentOption->id }}" @selected($category->parent_id === $parentOption->id)>{{ $parentOption->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                                 <div class="flex justify-end gap-3 pt-2">
                                     <x-secondary-button type="button" @click="editing = false">{{ __('Cancel') }}</x-secondary-button>
                                     <x-primary-button>{{ __('Save') }}</x-primary-button>

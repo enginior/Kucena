@@ -11,7 +11,7 @@ class SettingsController extends Controller
     public function index(): View
     {
         return view('settings.index', [
-            'categories' => Category::withCount(['ingredients', 'products'])->orderBy('name')->get(),
+            'categories' => Category::with('parent')->withCount(['ingredients', 'products'])->orderBy('name')->get(),
         ]);
     }
 }

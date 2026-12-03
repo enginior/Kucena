@@ -18,6 +18,19 @@ class InventoryController extends Controller
 
     public function index(Request $request): View
     {
+        $stock = in_array($request->query('stock'), ['in', 'out'], true)
+            ? $request->query('stock')
+            : 'all';
+
+        $location = array_key_exists((string) $request->query('location'), InventoryItem::LOCATIONS)
+            ? (string) $request->query('location')
+            : null;
+
+        $categoryId = $request->filled('category_id') ? (int) $request->query('category_id') : null;
+        $categoryIds = $categoryId
+            ? Category::where('id', $categoryId)->orWhere('parent_id', $categoryId)->pluck('id')
+            : null;
+
         $items = InventoryItem::query()
             ->with(['ingredient.category', 'product.ingredient', 'product.category'])
             ->where('user_id', $request->user()->id)
@@ -26,6 +39,17 @@ class InventoryController extends Controller
                 fn ($q) => $q->where(fn ($q) => $q->whereHas('ingredient', fn ($i) => $i->where('name', 'like', '%'.$request->get('filter').'%'))
                     ->orWhereHas('product', fn ($p) => $p->where('name', 'like', '%'.$request->get('filter').'%')))
             )
+            ->when($stock === 'in', fn ($q) => $q->where('quantity', '>', 0))
+            ->when($stock === 'out', fn ($q) => $q->where('quantity', '<=', 0))
+            ->when($location, fn ($q) => $q->where('location', $location))
+            ->when($categoryIds && $categoryIds->isNotEmpty(), function ($q) use ($categoryIds) {
+                $q->where(function ($cq) use ($categoryIds) {
+                    $cq->whereHas('ingredient', fn ($i) => $i->whereIn('category_id', $categoryIds))
+                        ->orWhereHas('product', fn ($p) => $p
+                            ->whereIn('category_id', $categoryIds)
+                            ->orWhereHas('ingredient', fn ($pi) => $pi->whereIn('category_id', $categoryIds)));
+                });
+            })
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -36,6 +60,10 @@ class InventoryController extends Controller
             'ingredients' => Ingredient::orderBy('name')->get(),
             'products' => Product::with('ingredient')->orderBy('name')->get(),
             'expiringCount' => $this->inventory->expiringSoon($request->user(), 7)->count(),
+            'stock' => $stock,
+            'location' => $location,
+            'locations' => InventoryItem::LOCATIONS,
+            'selectedCategoryId' => $categoryId,
         ]);
     }
 
@@ -87,14 +115,28 @@ class InventoryController extends Controller
             'type' => ['required', 'in:ingredient,product'],
             'quantity' => ['nullable', 'numeric', 'min:0'],
             'unit' => ['nullable', 'string', 'max:20'],
+            'location' => ['nullable', 'in:pantry,fridge,freezer'],
             'expiration_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'image' => ['nullable', 'image', 'max:10240'],
         ];
 
+        $quickCreate = $request->boolean('quick_create');
+
         if ($request->input('type') === 'product') {
-            $rules['product_id'] = ['required', 'exists:products,id'];
+            if ($quickCreate) {
+                $rules['product_name'] = ['required', 'string', 'max:190'];
+                $rules['brand'] = ['nullable', 'string', 'max:190'];
+                $rules['barcode'] = ['nullable', 'string', 'max:50'];
+                $rules['package_size'] = ['nullable', 'string', 'max:50'];
+                $rules['ingredient_id'] = ['nullable', 'exists:ingredients,id'];
+                $rules['name'] = ['nullable', 'string', 'max:190'];
+            } else {
+                $rules['product_id'] = ['required', 'exists:products,id'];
+            }
+        } elseif ($quickCreate) {
+            $rules['name'] = ['required', 'string', 'max:190'];
         } else {
             $rules['ingredient_id'] = ['required', 'exists:ingredients,id'];
         }
@@ -105,6 +147,21 @@ class InventoryController extends Controller
         $this->inventory->add($data, $request->user());
 
         return back()->with('status', 'Item added to inventory.');
+    }
+
+    public function adjust(Request $request, InventoryItem $item): RedirectResponse
+    {
+        if ($item->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'delta' => ['required', 'numeric', 'not_in:0'],
+        ]);
+
+        $this->inventory->adjustQuantity($item, (float) $data['delta']);
+
+        return back()->with('status', 'Quantity updated.');
     }
 
     public function edit(Request $request, InventoryItem $item): View|RedirectResponse
@@ -120,6 +177,7 @@ class InventoryController extends Controller
             'categories' => Category::orderBy('name')->get(),
             'ingredients' => Ingredient::orderBy('name')->get(),
             'products' => Product::with('ingredient')->orderBy('name')->get(),
+            'locations' => InventoryItem::LOCATIONS,
         ]);
     }
 
@@ -133,6 +191,7 @@ class InventoryController extends Controller
             'type' => ['required', 'in:ingredient,product'],
             'quantity' => ['nullable', 'numeric', 'min:0'],
             'unit' => ['nullable', 'string', 'max:20'],
+            'location' => ['nullable', 'in:pantry,fridge,freezer'],
             'expiration_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'category_id' => ['nullable', 'exists:categories,id'],

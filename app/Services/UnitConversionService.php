@@ -11,9 +11,28 @@ class UnitConversionService
      * @var array<string, array<string, float>>
      */
     private const FAMILIES = [
-        'g' => ['kg' => 1000.0, 'g' => 1.0],
-        'ml' => ['l' => 1000.0, 'ml' => 1.0, 'tsp' => 5.0, 'tbsp' => 15.0],
-        'pcs' => ['pcs' => 1.0, 'pc' => 1.0],
+        'g' => [
+            'kg' => 1000.0,
+            'g' => 1.0,
+            'mg' => 0.001,
+            'oz' => 28.349523125,
+            'lb' => 453.59237,
+            'lbs' => 453.59237,
+        ],
+        'ml' => [
+            'l' => 1000.0,
+            'ml' => 1.0,
+            'tsp' => 5.0,
+            'tbsp' => 15.0,
+            'cup' => 240.0,
+            'cups' => 240.0,
+        ],
+        'pcs' => [
+            'pcs' => 1.0,
+            'pc' => 1.0,
+            'piece' => 1.0,
+            'pieces' => 1.0,
+        ],
     ];
 
     /**

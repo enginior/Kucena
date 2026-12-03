@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\MealPlan;
 use App\Models\Recipe;
+use App\Models\User;
 use App\Services\RecipeAvailabilityService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,8 +20,15 @@ class MealPlanController extends Controller
 
     public function index(Request $request): View
     {
-        $weekStart = Carbon::parse($request->query('week', today()))
-            ->startOfWeek(Carbon::MONDAY);
+        $week = $request->query('week');
+
+        try {
+            $parsedWeek = $week ? Carbon::parse((string) $week) : today();
+        } catch (\Throwable) {
+            $parsedWeek = today();
+        }
+
+        $weekStart = $parsedWeek->startOfWeek(Carbon::MONDAY);
 
         $days = collect(range(0, 6))->map(fn ($i) => $weekStart->copy()->addDays($i));
 
@@ -35,13 +44,15 @@ class MealPlanController extends Controller
             ->orderBy('name')
             ->get();
 
-        $availability = $this->availabilityMap($recipes);
+        $availability = $this->availabilityMap($recipes, $request->user());
 
         return view('meal-plan.index', [
             'days' => $days,
             'plans' => $plans,
             'recipes' => $recipes,
             'availability' => $availability,
+            'hasSnacks' => $plans->contains('meal_type', 'snack'),
+            'weeklyMissing' => $this->availability->missingForPlan($plans, $request->user()),
             'weekStart' => $weekStart,
             'prevWeek' => $weekStart->copy()->subWeek(),
             'nextWeek' => $weekStart->copy()->addWeek(),
@@ -59,7 +70,7 @@ class MealPlanController extends Controller
         $data = $request->validate([
             'recipe_id' => ['required', 'exists:recipes,id'],
             'meal_date' => ['required', 'date'],
-            'meal_type' => ['required', 'in:breakfast,lunch,dinner'],
+            'meal_type' => ['required', 'in:breakfast,lunch,dinner,snack'],
         ]);
 
         $plan = $request->user()->mealPlans()
@@ -93,22 +104,17 @@ class MealPlanController extends Controller
     }
 
     /**
-     * Build a recipe_id => availability summary map, computing each recipe once
-     * and reusing it for planned slots and the picker.
+     * Build a recipe_id => availability summary map, computing all recipes in
+     * a single batched query scoped to the current user.
      */
-    protected function availabilityMap($recipes): array
+    protected function availabilityMap(Collection $recipes, User $user): array
     {
-        $map = [];
-
-        foreach ($recipes as $recipe) {
-            $summary = $this->availability->summarize($recipe);
-            $map[$recipe->id] = [
+        return collect($this->availability->summaries($recipes, $user))
+            ->map(fn (array $summary) => [
                 'available_count' => $summary['available_count'],
                 'total' => $summary['total'],
-                'ready' => $summary['available_count'] === $summary['total'],
-            ];
-        }
-
-        return $map;
+                'ready' => $summary['total'] > 0 && $summary['available_count'] === $summary['total'],
+            ])
+            ->all();
     }
 }

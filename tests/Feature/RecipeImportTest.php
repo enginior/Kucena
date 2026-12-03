@@ -191,6 +191,79 @@ class RecipeImportTest extends TestCase
         $this->assertSame(0, Recipe::count());
     }
 
+    public function test_imported_recipe_separates_prep_notes_for_availability_while_displaying_them()
+    {
+        $cabbage = \App\Models\Ingredient::create(['name' => 'Cabbage']);
+        $potato = \App\Models\Ingredient::create(['name' => 'Potato']);
+
+        \App\Models\InventoryItem::create([
+            'user_id' => $this->user->id,
+            'ingredient_id' => $cabbage->id,
+            'quantity' => 1,
+            'unit' => 'head',
+        ]);
+        \App\Models\InventoryItem::create([
+            'user_id' => $this->user->id,
+            'ingredient_id' => $potato->id,
+            'quantity' => 4,
+            'unit' => 'pcs',
+        ]);
+
+        $json = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'Recipe',
+            'name' => 'Pocherong Manok',
+            'recipeYield' => '4 servings',
+            'recipeIngredient' => [
+                '1/2 head cabbage (quartered)',
+                '2 pieces potatoes, peeled and cubed',
+            ],
+            'recipeInstructions' => [
+                ['@type' => 'HowToStep', 'text' => 'Simmer everything together.'],
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+
+        Http::fake([
+            'https://example.com/pochero' => Http::response(
+                '<html><head><script type="application/ld+json">'.$json.'</script></head><body></body></html>',
+                200,
+                ['Content-Type' => 'text/html'],
+            ),
+        ]);
+
+        $preview = $this->actingAs($this->user)
+            ->post(route('recipes.import.preview'), ['url' => 'https://example.com/pochero'])
+            ->assertOk();
+
+        $draft = $preview->viewData('draft');
+        $this->assertSame('cabbage', $draft['ingredients'][0]['name']);
+        $this->assertSame('quartered', $draft['ingredients'][0]['notes']);
+        $this->assertSame('potatoes', $draft['ingredients'][1]['name']);
+        $this->assertSame('peeled and cubed', $draft['ingredients'][1]['notes']);
+
+        $this->actingAs($this->user)
+            ->post(route('recipes.import.store'), [
+                'name' => $draft['name'],
+                'servings' => $draft['servings'],
+                'instructions' => implode("\n", $draft['instructions']),
+                'ingredients' => $draft['ingredients'],
+                'source_url' => $draft['source_url'],
+            ])
+            ->assertRedirect();
+
+        $recipe = Recipe::where('name', 'Pocherong Manok')->firstOrFail();
+        $this->assertSame(2, \App\Models\Ingredient::count());
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.show', $recipe))
+            ->assertOk()
+            ->assertSee('Cabbage')
+            ->assertSee('quartered')
+            ->assertSee('Potato')
+            ->assertSee('peeled and cubed')
+            ->assertViewHas('availability', fn (array $a) => $a['total'] === 2 && $a['available_count'] === 2);
+    }
+
     /**
      * A minimal recipe page with schema.org JSON-LD.
      */
@@ -227,7 +300,6 @@ class RecipeImportTest extends TestCase
         ob_start();
         imagepng($image);
         $data = (string) ob_get_clean();
-        imagedestroy($image);
 
         return $data;
     }

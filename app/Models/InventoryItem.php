@@ -7,12 +7,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryItem extends Model
 {
+    public const LOCATIONS = [
+        'pantry' => 'Pantry',
+        'fridge' => 'Fridge',
+        'freezer' => 'Freezer',
+    ];
+
     protected $fillable = [
         'user_id',
         'ingredient_id',
         'product_id',
         'quantity',
         'unit',
+        'location',
         'expiration_date',
         'image',
         'notes',

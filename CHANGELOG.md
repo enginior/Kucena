@@ -4,6 +4,41 @@ All notable changes to KuCena are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Inventory**:
+  - Inline 1-step Quick Add mode inside the Add to Inventory modal for creating new fresh ingredients or packaged products on the fly.
+  - Inline `−` / `+` quick quantity adjustments with movement logging, plus Stock (`All`, `In Stock`, `Out of Stock`), Category (including subcategories), and Storage Location (`Pantry`, `Fridge`, `Freezer`) filters.
+  - Product library search across `name`, `brand`, and `barcode`.
+- **Recipes**:
+  - Live servings scaling stepper (`−` / `+`) on recipe pages with scaled inventory deduction when cooking.
+  - **Suggested** filter ranking recipes by available ingredients and boosting recipes that use ingredients expiring within 7 days.
+  - Case-insensitive ingredient matching with form autocomplete (`datalist`) and visible per-ingredient notes on recipe detail pages.
+  - Expanded exact unit conversions (`mg`, `oz`, `lb`/`lbs`, `cup`/`cups`) without density guessing.
+- **Meal Planner**:
+  - Mobile-responsive weekly grid and searchable recipe picker modal.
+  - Optional **Snacks / Merienda** slot toggle, direct **Cook** action on planned meals, and a weekly **Missing for This Week's Meals** summary card.
+- **Settings**:
+  - Optional parent category selection for subcategories in category management.
+- **About & Guide** (`/about`):
+  - App overview and interactive 5-step kitchen guide.
+- **Recipe Import**:
+  - Extract parenthetical, comma, and trailing prep/cut descriptions into ingredient `notes` and match singular/plural ingredient names.
+- **Inventory** (defaults):
+  - Pre-fill and fall back to each ingredient's Default Unit when adding stock, plus `piece`/`pieces` ↔ `pcs` conversion.
+
+### Fixed
+
+- Conditional `:required` / `:disabled` bindings on Inventory Add/Edit tabs so hidden selects do not block form submission.
+- Scoped Meal Planner availability queries to the authenticated user in a single batched query, fixed empty-recipe `ready` status, and added safe fallback on malformed `?week=` parameters.
+- Items expiring today on the Inventory list now display **Expires today** instead of **Expired**.
+
+### Changed
+
+- Removed deprecated `imagedestroy()` calls for PHP 8.5 compatibility and dropped unused `@tailwindcss/vite` from `package.json`.
+
 ## [1.0.0] — 2026-11-30
 
 First self-hosted release. Covers phases 1–5 of

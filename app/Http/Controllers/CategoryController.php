@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -12,9 +13,13 @@ class CategoryController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
+            'parent_id' => ['nullable', 'exists:categories,id'],
         ]);
 
-        Category::firstOrCreate(['name' => trim($data['name'])]);
+        Category::firstOrCreate(
+            ['name' => trim($data['name'])],
+            ['parent_id' => $data['parent_id'] ?? null],
+        );
 
         return back()->with('status', 'Category added.');
     }
@@ -23,9 +28,16 @@ class CategoryController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
+            'parent_id' => ['nullable', 'exists:categories,id', Rule::notIn([$category->id])],
         ]);
 
-        $category->update($data);
+        $payload = ['name' => trim($data['name'])];
+
+        if ($request->has('parent_id')) {
+            $payload['parent_id'] = $data['parent_id'];
+        }
+
+        $category->update($payload);
 
         return redirect()->route('settings.index')->with('status', 'Category updated.');
     }

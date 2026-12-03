@@ -31,9 +31,11 @@ class CookService
      *   'manual' => [ingredient names needing a manual check],
      * ]
      */
-    public function cook(Recipe $recipe, User $user, bool $deduct = true): array
+    public function cook(Recipe $recipe, User $user, bool $deduct = true, float $scale = 1.0): array
     {
-        return DB::transaction(function () use ($recipe, $user, $deduct) {
+        $scale = max(0.25, min(20.0, $scale));
+
+        return DB::transaction(function () use ($recipe, $user, $deduct, $scale) {
             $entry = $user->cookedEntries()->create([
                 'recipe_id' => $recipe->id,
                 'cooked_at' => now(),
@@ -47,7 +49,7 @@ class CookService
                 $recipe->loadMissing('recipeIngredients.ingredient');
 
                 foreach ($recipe->recipeIngredients as $recipeIngredient) {
-                    $line = $this->consumeIngredient($recipeIngredient, $recipe, $user);
+                    $line = $this->consumeIngredient($recipeIngredient, $recipe, $user, $scale);
 
                     $lines[] = $line;
 
@@ -78,9 +80,9 @@ class CookService
     /**
      * Deduct one recipe ingredient across the inventory rows that can serve it.
      */
-    protected function consumeIngredient(RecipeIngredient $recipeIngredient, Recipe $recipe, User $user): array
+    protected function consumeIngredient(RecipeIngredient $recipeIngredient, Recipe $recipe, User $user, float $scale = 1.0): array
     {
-        $required = (float) $recipeIngredient->quantity;
+        $required = round((float) $recipeIngredient->quantity * $scale, 3);
         $unit = $recipeIngredient->unit;
         $name = $recipeIngredient->ingredient?->name ?? 'Unknown';
 

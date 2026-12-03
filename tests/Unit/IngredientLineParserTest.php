@@ -113,4 +113,71 @@ class IngredientLineParserTest extends TestCase
         $this->assertSame('g', $row['unit']);
         $this->assertSame('pork belly', $row['name']);
     }
+
+    public function test_extracts_parenthetical_cut_and_prep_descriptions_into_notes()
+    {
+        $cabbage = $this->parser->parse('1/2 head cabbage (quartered)');
+        $this->assertEqualsWithDelta(0.5, $cabbage['quantity'], 0.001);
+        $this->assertSame('head', $cabbage['unit']);
+        $this->assertSame('cabbage', $cabbage['name']);
+        $this->assertSame('quartered', $cabbage['notes']);
+
+        $potato = $this->parser->parse('2 pieces potato (cubed)');
+        $this->assertEqualsWithDelta(2.0, $potato['quantity'], 0.001);
+        $this->assertSame('pcs', $potato['unit']);
+        $this->assertSame('potato', $potato['name']);
+        $this->assertSame('cubed', $potato['notes']);
+    }
+
+    public function test_extracts_parenthetical_package_sizes_and_keeps_unit()
+    {
+        $afterUnit = $this->parser->parse('1 can (8 oz) tomato sauce');
+        $this->assertEqualsWithDelta(1.0, $afterUnit['quantity'], 0.001);
+        $this->assertSame('can', $afterUnit['unit']);
+        $this->assertSame('tomato sauce', $afterUnit['name']);
+        $this->assertSame('8 oz', $afterUnit['notes']);
+
+        $beforeUnit = $this->parser->parse('1 (8 oz) can tomato sauce');
+        $this->assertEqualsWithDelta(1.0, $beforeUnit['quantity'], 0.001);
+        $this->assertSame('can', $beforeUnit['unit']);
+        $this->assertSame('tomato sauce', $beforeUnit['name']);
+        $this->assertSame('8 oz', $beforeUnit['notes']);
+    }
+
+    public function test_extracts_comma_and_unpunctuated_trailing_prep_phrases()
+    {
+        $onion = $this->parser->parse('1 piece onion, peeled and chopped');
+        $this->assertEqualsWithDelta(1.0, $onion['quantity'], 0.001);
+        $this->assertSame('pcs', $onion['unit']);
+        $this->assertSame('onion', $onion['name']);
+        $this->assertSame('peeled and chopped', $onion['notes']);
+
+        $chicken = $this->parser->parse('2 lbs. chicken cut into serving pieces');
+        $this->assertEqualsWithDelta(2.0, $chicken['quantity'], 0.001);
+        $this->assertSame('lb', $chicken['unit']);
+        $this->assertSame('chicken', $chicken['name']);
+        $this->assertSame('cut into serving pieces', $chicken['notes']);
+
+        $bokChoy = $this->parser->parse('1 bunch bok choy, cleaned');
+        $this->assertEqualsWithDelta(1.0, $bokChoy['quantity'], 0.001);
+        $this->assertSame('bundle', $bokChoy['unit']);
+        $this->assertSame('bok choy', $bokChoy['name']);
+        $this->assertSame('cleaned', $bokChoy['notes']);
+
+        $garlic = $this->parser->parse('3 cloves garlic minced');
+        $this->assertEqualsWithDelta(3.0, $garlic['quantity'], 0.001);
+        $this->assertSame('cloves', $garlic['unit']);
+        $this->assertSame('garlic', $garlic['name']);
+        $this->assertSame('minced', $garlic['notes']);
+    }
+
+    public function test_preserves_leading_prep_adjectives_in_ingredient_name()
+    {
+        $pepper = $this->parser->parse('1/2 tsp ground black pepper');
+
+        $this->assertEqualsWithDelta(0.5, $pepper['quantity'], 0.001);
+        $this->assertSame('tsp', $pepper['unit']);
+        $this->assertSame('ground black pepper', $pepper['name']);
+        $this->assertNull($pepper['notes']);
+    }
 }

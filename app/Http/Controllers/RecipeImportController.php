@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\RecipeImportException;
+use App\Models\Ingredient;
 use App\Models\Recipe;
 use App\Services\RecipeImportService;
 use App\Services\RecipeService;
@@ -52,6 +53,7 @@ class RecipeImportController extends Controller
                 'tags' => $draft['tags'],
             ]),
             'ingredients' => collect($draft['ingredients']),
+            'ingredientNames' => Ingredient::orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -137,6 +139,7 @@ class RecipeImportController extends Controller
                 'tags' => $draft['tags'],
             ]),
             'ingredients' => $ingredients,
+            'ingredientNames' => Ingredient::orderBy('name')->pluck('name'),
         ])->with('errors', (new ViewErrorBag)->put('default', new MessageBag($messages)));
     }
 

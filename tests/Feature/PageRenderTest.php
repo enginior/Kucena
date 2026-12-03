@@ -65,4 +65,20 @@ class PageRenderTest extends TestCase
 
         $this->actingAs($this->user)->get(route('settings.index'))->assertOk()->assertSee('Categories');
     }
+
+    public function test_about_page_renders_overview_and_guide_for_authenticated_user()
+    {
+        $this->actingAs($this->user)
+            ->get(route('about'))
+            ->assertOk()
+            ->assertSee('About KuCena')
+            ->assertSee('How to Use KuCena')
+            ->assertSee('Track Your Kitchen Inventory')
+            ->assertSee('Unit Conversions');
+    }
+
+    public function test_about_page_redirects_guests_to_login()
+    {
+        $this->get(route('about'))->assertRedirect(route('login'));
+    }
 }

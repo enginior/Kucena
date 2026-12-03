@@ -10,7 +10,12 @@
     @include('inventory.partials.nav')
 
     <div
-        x-data="{ type: '{{ $item->product_id ? 'product' : 'ingredient' }}' }"
+        x-data="{
+            type: '{{ $item->product_id ? 'product' : 'ingredient' }}',
+            unit: @js(old('unit', $item->unit ?? '')),
+            ingredientUnits: @js($ingredients->mapWithKeys(fn ($i) => [$i->id => $i->unit ?? ''])),
+            productUnits: @js($products->mapWithKeys(fn ($p) => [$p->id => $p->ingredient?->unit ?? ''])),
+        }"
         class="bg-zinc-900 rounded-xl border border-zinc-800 p-6 max-w-2xl"
     >
         <form method="POST" action="{{ route('inventory.update', $item) }}" enctype="multipart/form-data">
@@ -35,7 +40,9 @@
                 <div x-show="type === 'ingredient'">
                     <div>
                         <x-input-label for="ingredient_id" :value="__('Ingredient')" />
-                        <select id="ingredient_id" name="ingredient_id" class="mt-1 block w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100" required>
+                        <select id="ingredient_id" name="ingredient_id"
+                            @change="const d = ingredientUnits[$event.target.value] ?? ''; if (!unit && d) unit = d"
+                            class="mt-1 block w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100" :required="type === 'ingredient'" :disabled="type !== 'ingredient'">
                             <option value="">— Select ingredient —</option>
                             @foreach ($ingredients as $ing)
                                 <option value="{{ $ing->id }}" @selected($item->ingredient_id === $ing->id)>{{ $ing->name }}{{ $ing->category ? ' · '.$ing->category->name : '' }}</option>
@@ -48,7 +55,9 @@
                 <div x-show="type === 'product'">
                     <div>
                         <x-input-label for="product_id" :value="__('Product')" />
-                        <select id="product_id" name="product_id" class="mt-1 block w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100" required>
+                        <select id="product_id" name="product_id"
+                            @change="const d = productUnits[$event.target.value] ?? ''; if (!unit && d) unit = d"
+                            class="mt-1 block w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100" :required="type === 'product'" :disabled="type !== 'product'">
                             <option value="">— Select product —</option>
                             @foreach ($products as $product)
                                 <option value="{{ $product->id }}" @selected($item->product_id === $product->id)>{{ $product->name }}{{ $product->brand ? ' · '.$product->brand : '' }}</option>
@@ -66,16 +75,18 @@
                     </div>
                     <div>
                         <x-input-label for="unit" :value="__('Unit')" />
-                        <x-text-input id="unit" name="unit" type="text" class="mt-1 block w-full"
+                        <x-text-input id="unit" name="unit" type="text" x-model="unit" class="mt-1 block w-full"
                             value="{{ old('unit', $item->unit) }}" list="unit-suggestions" />
                         <datalist id="unit-suggestions">
                             <option value="pcs"></option>
+                            <option value="piece"></option>
                             <option value="g"></option>
                             <option value="kg"></option>
                             <option value="ml"></option>
                             <option value="L"></option>
                             <option value="tsp"></option>
                             <option value="tbsp"></option>
+                            <option value="cup"></option>
                             <option value="cloves"></option>
                             <option value="bundle"></option>
                             <option value="can"></option>
@@ -84,11 +95,20 @@
                     </div>
                 </div>
 
-                <div>
+                <div class="grid grid-cols-2 gap-4">
                     <div>
                         <x-input-label for="expiration_date" :value="__('Expiration Date')" />
                         <x-text-input id="expiration_date" name="expiration_date" type="date" class="mt-1 block w-full"
                             value="{{ old('expiration_date', $item->expiration_date?->format('Y-m-d')) }}" />
+                    </div>
+                    <div>
+                        <x-input-label for="location" :value="__('Location (optional)')" />
+                        <select id="location" name="location" class="mt-1 block w-full rounded-md border-zinc-700 bg-zinc-800 text-zinc-100">
+                            <option value="">— None —</option>
+                            @foreach ($locations ?? \App\Models\InventoryItem::LOCATIONS as $key => $label)
+                                <option value="{{ $key }}" @selected(old('location', $item->location) === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 

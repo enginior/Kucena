@@ -80,7 +80,7 @@ class RecipeService
                 continue;
             }
 
-            $ingredient = Ingredient::firstOrCreate(['name' => $name]);
+            $ingredient = Ingredient::findOrCreateByName($name);
 
             $recipe->recipeIngredients()->create([
                 'ingredient_id' => $ingredient->id,

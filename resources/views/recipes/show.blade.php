@@ -7,7 +7,9 @@
                 {{ $recipe->name }}
             </h2>
             <div class="flex flex-wrap items-center gap-2">
-                <form method="POST" action="{{ route('recipes.cook', $recipe) }}" x-data
+                <form method="POST" action="{{ route('recipes.cook', $recipe) }}"
+                      x-data="{ scale: 1 }"
+                      @recipe-scale.window="scale = $event.detail"
                       @submit.prevent="$store.confirm.ask({
                           title: 'Cook this recipe?',
                           message: $refs.deduct.checked
@@ -18,6 +20,7 @@
                       }).then(ok => ok && $el.submit())"
                       class="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5">
                     @csrf
+                    <input type="hidden" name="scale" :value="scale">
                     <label class="inline-flex items-center gap-2 text-xs text-zinc-400">
                         <input type="checkbox" name="deduct" value="1" x-ref="deduct" checked
                                class="rounded border-zinc-600 bg-zinc-800 text-emerald-500 focus:ring-emerald-500">
@@ -64,7 +67,22 @@
         </div>
     @endif
 
-    <div class="max-w-3xl space-y-6">
+    <div
+        x-data="{
+            baseServings: {{ (int) ($recipe->servings ?: 1) }},
+            servings: {{ (int) ($recipe->servings ?: 1) }},
+            get scale() { return this.servings / this.baseServings; },
+            setServings(n) {
+                this.servings = Math.max(1, Math.min(50, n));
+                $dispatch('recipe-scale', this.scale);
+            },
+            formatQty(qty) {
+                const scaled = Math.round(Number(qty) * this.scale * 1000) / 1000;
+                return Number.isInteger(scaled) ? String(scaled) : String(parseFloat(scaled.toFixed(2)));
+            },
+        }"
+        class="max-w-3xl space-y-6"
+    >
         @if ($recipe->image)
             <div class="rounded-xl overflow-hidden border border-zinc-800">
                 <img src="{{ asset('storage/' . $recipe->image) }}" alt="{{ $recipe->name }}" class="w-full max-h-80 object-cover">
@@ -78,7 +96,16 @@
 
             <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-400">
                 @if ($recipe->servings)
-                    <span class="px-3 py-1 rounded-full bg-zinc-800">Serves {{ $recipe->servings }}</span>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-zinc-800 px-3 py-1">
+                        <span>Serves</span>
+                        <button type="button" @click="setServings(servings - 1)" :disabled="servings <= 1"
+                                class="h-5 w-5 rounded-full bg-zinc-700 text-zinc-200 hover:bg-zinc-600 disabled:opacity-40 flex items-center justify-center text-xs">−</button>
+                        <span class="font-semibold text-white tabular-nums" x-text="servings">{{ $recipe->servings }}</span>
+                        <button type="button" @click="setServings(servings + 1)"
+                                class="h-5 w-5 rounded-full bg-zinc-700 text-zinc-200 hover:bg-zinc-600 flex items-center justify-center text-xs">+</button>
+                        <button type="button" x-show="servings !== baseServings" x-cloak @click="setServings(baseServings)"
+                                class="text-xs text-emerald-400 hover:text-emerald-300 ml-1">Reset</button>
+                    </div>
                 @endif
                 @foreach ($recipe->tags ?? [] as $tag)
                     <span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300">{{ $tag }}</span>
@@ -124,7 +151,7 @@
                                 <span class="font-medium text-white truncate">{{ $ing['name'] }}</span>
                             </div>
                             <span class="text-sm text-zinc-400 shrink-0">
-                                {{ $ing['required_quantity'] }} {{ $ing['required_unit'] }}
+                                <span x-text="formatQty({{ (float) $ing['required_quantity'] }})">{{ $ing['required_quantity'] }}</span> {{ $ing['required_unit'] }}
                                 @if ($ing['status'] === 'insufficient')
                                     <span class="text-zinc-600">(have ~{{ number_format($ing['available_quantity'], 3) }} {{ $ing['required_unit'] }})</span>
                                 @endif
@@ -140,8 +167,15 @@
             <ul class="space-y-2">
                 @foreach ($recipe->recipeIngredients as $ri)
                     <li class="flex items-baseline justify-between gap-3">
-                        <span class="text-zinc-300">{{ $ri->ingredient->name }}</span>
-                        <span class="text-sm text-zinc-400 shrink-0">{{ $ri->quantity }} {{ $ri->unit }}</span>
+                        <span class="text-zinc-300">
+                            {{ $ri->ingredient->name }}
+                            @if ($ri->notes)
+                                <span class="text-zinc-500 text-sm">— {{ $ri->notes }}</span>
+                            @endif
+                        </span>
+                        <span class="text-sm text-zinc-400 shrink-0">
+                            <span x-text="formatQty({{ (float) $ri->quantity }})">{{ $ri->quantity }}</span> {{ $ri->unit }}
+                        </span>
                     </li>
                 @endforeach
             </ul>

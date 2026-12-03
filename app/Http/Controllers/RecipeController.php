@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ingredient;
 use App\Models\Recipe;
 use App\Services\CookService;
 use App\Services\RecipeAvailabilityService;
@@ -22,7 +23,7 @@ class RecipeController extends Controller
 
     public function index(Request $request): View
     {
-        $filter = in_array($request->query('filter'), ['ready', 'almost', 'favorites'], true)
+        $filter = in_array($request->query('filter'), ['suggested', 'ready', 'almost', 'favorites'], true)
             ? $request->query('filter')
             : 'all';
         $search = trim((string) $request->query('q'));
@@ -42,8 +43,16 @@ class RecipeController extends Controller
             ->get();
 
         $statuses = $this->availability->statuses($recipes, $request->user());
+        $suggestions = [];
 
-        if (in_array($filter, ['ready', 'almost'], true)) {
+        if ($filter === 'suggested') {
+            $suggestions = $this->availability->suggestions($recipes, $request->user());
+            $byId = $recipes->keyBy('id');
+            $recipes = collect(array_keys($suggestions))
+                ->map(fn (int $id) => $byId->get($id))
+                ->filter()
+                ->values();
+        } elseif (in_array($filter, ['ready', 'almost'], true)) {
             $recipes = $recipes->filter(
                 fn (Recipe $recipe) => ($statuses[$recipe->id] ?? 'unknown') === $filter
             )->values();
@@ -59,12 +68,14 @@ class RecipeController extends Controller
             ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()]
         );
 
-        return view('recipes.index', compact('recipes', 'filter', 'statuses'));
+        return view('recipes.index', compact('recipes', 'filter', 'statuses', 'suggestions'));
     }
 
     public function create(): View
     {
-        return view('recipes.create');
+        return view('recipes.create', [
+            'ingredientNames' => Ingredient::orderBy('name')->pluck('name'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -114,9 +125,12 @@ class RecipeController extends Controller
 
         $request->validate([
             'deduct' => ['nullable', 'boolean'],
+            'scale' => ['nullable', 'numeric', 'min:0.25', 'max:20'],
+            'redirect_back' => ['nullable', 'boolean'],
         ]);
 
-        $result = $cook->cook($recipe, $request->user(), $request->boolean('deduct'));
+        $scale = (float) ($request->input('scale') ?: 1.0);
+        $result = $cook->cook($recipe, $request->user(), $request->boolean('deduct'), $scale);
 
         $message = 'Logged "'.$recipe->name.'" as cooked.';
 
@@ -126,9 +140,9 @@ class RecipeController extends Controller
                 : ' Ingredients deducted from inventory.';
         }
 
-        $redirect = redirect()
-            ->route('recipes.show', $recipe)
-            ->with('status', $message);
+        $redirect = $request->boolean('redirect_back')
+            ? redirect()->back()->with('status', $message)
+            : redirect()->route('recipes.show', $recipe)->with('status', $message);
 
         if ($result['shortages'] !== []) {
             $parts = collect($result['shortages'])
@@ -155,8 +169,9 @@ class RecipeController extends Controller
         }
 
         $recipe->load('recipeIngredients.ingredient');
+        $ingredientNames = Ingredient::orderBy('name')->pluck('name');
 
-        return view('recipes.edit', compact('recipe'));
+        return view('recipes.edit', compact('recipe', 'ingredientNames'));
     }
 
     public function update(Request $request, Recipe $recipe): RedirectResponse

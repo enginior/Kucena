@@ -7,6 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MealPlan extends Model
 {
+    public const MEAL_TYPES = [
+        'breakfast' => 'Breakfast',
+        'lunch' => 'Lunch',
+        'dinner' => 'Dinner',
+        'snack' => 'Snack',
+    ];
+
     protected $fillable = [
         'user_id',
         'recipe_id',

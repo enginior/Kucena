@@ -109,7 +109,6 @@ class ImageService
         }
 
         if (! function_exists('imagewebp')) {
-            imagedestroy($source);
             $path = trim($directory, '/').'/'.Str::random(40).'.'.$this->extensionFor($mime);
             Storage::disk('public')->put($path, $body);
 
@@ -135,10 +134,6 @@ class ImageService
 
         $this->writeWebp($main, $mainPath);
         $this->writeWebp($thumb, $thumbPath);
-
-        $this->free($source);
-        $this->free($main);
-        $this->free($thumb);
 
         return $mainPath;
     }
@@ -245,13 +240,5 @@ class ImageService
         $data = ob_get_clean();
 
         Storage::disk('public')->put($path, $data);
-    }
-
-    /**
-     * Free a GD resource (unless it's shared with another reference).
-     */
-    protected function free(GdImage $image): void
-    {
-        imagedestroy($image);
     }
 }

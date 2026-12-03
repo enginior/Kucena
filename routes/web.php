@@ -28,6 +28,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory/history', [InventoryController::class, 'history'])->name('inventory.history');
     Route::get('/inventory/{item}/edit', [InventoryController::class, 'edit'])->name('inventory.edit');
     Route::put('/inventory/{item}', [InventoryController::class, 'update'])->name('inventory.update');
+    Route::patch('/inventory/{item}/adjust', [InventoryController::class, 'adjust'])->name('inventory.adjust');
     Route::delete('/inventory/{item}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
 
     // Ingredient library
@@ -64,6 +65,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/categories', [CategoryController::class, 'store'])->name('settings.categories.store');
     Route::put('/settings/categories/{category}', [CategoryController::class, 'update'])->name('settings.categories.update');
     Route::delete('/settings/categories/{category}', [CategoryController::class, 'destroy'])->name('settings.categories.destroy');
+
+    // About & Guide
+    Route::view('/about', 'about')->name('about');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

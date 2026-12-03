@@ -17,34 +17,28 @@ accounting, or warehouse logic.
 
 ### Meal planner (default page)
 
-- Weekly calendar with Breakfast / Lunch / Dinner slots for each day.
-- Assign, change, or remove a recipe in any slot.
+- Weekly calendar with Breakfast / Lunch / Dinner slots for each day, plus an optional Snack / Merienda toggle.
+- Assign, change, or remove a recipe in any slot (with a searchable recipe picker).
 - Previous / next week navigation.
-- Each planned meal shows its ingredient availability at a glance.
+- Each planned meal shows its ingredient availability at a glance and supports cooking directly from the planner.
+- Read-only weekly summary of missing or short ingredients across planned meals.
 - Landing page at `/`.
 
 ### Inventory
 
-- **Fresh / generic ingredients** — name, category, quantity, unit, optional
-  expiry date, image, and notes.
-- **Packaged / branded products** — product name, brand, barcode, package size,
-  quantity, unit, category, expiry date, and image. Barcode entry is optional
-  and never blocks manual creation.
-- **Quick Add** panel so a new item takes as few steps as possible.
-- Branded products link to a generic ingredient (e.g. *Silver Swan Soy Sauce* →
-  *Soy Sauce*), so recipes match ingredients rather than specific brands.
+- **Fresh / generic ingredients** — name, category, quantity, unit, optional storage location (`Pantry`, `Fridge`, `Freezer`), expiry date, image, and notes.
+- **Packaged / branded products** — product name, brand, barcode, package size, quantity, unit, category, optional storage location, expiry date, and image. Barcode entry is optional and never blocks manual creation.
+- **Quick Add** modal supporting inline creation of a new ingredient or product in one step, plus inline `−` / `+` quantity adjustments and stock/location/category filters.
+- Branded products link to a generic ingredient (e.g. *Silver Swan Soy Sauce* → *Soy Sauce*), so recipes match ingredients rather than specific brands.
 - Expiring-soon view and full inventory movement history.
 
 ### Recipes
 
-- Name, description, image, servings, tags, and ordered instruction steps.
-- Ingredient lines with a generic ingredient reference, quantity, and unit.
-- Availability summary per recipe (`4 / 5 ingredients available`) with a
-  per-ingredient checklist.
-- **Ready to Cook** and **Almost Ready** filters.
-- Favorites.
-- **Cook now** logs a cooked entry and can optionally deduct the used
-  quantities from inventory.
+- Name, description, image, servings (with live servings scaling and scaled stock deduction), tags, and ordered instruction steps.
+- Ingredient lines with a generic ingredient reference (case-insensitive matching + autocomplete suggestions), quantity, unit, and notes.
+- Availability summary per recipe (`4 / 5 ingredients available`) with a per-ingredient checklist.
+- **Suggested** (expiring-first), **Ready to Cook**, **Almost Ready**, and **Favorites** filters.
+- **Cook now** logs a cooked entry and can optionally deduct the used (and scaled) quantities from inventory.
 - **Import from URL** — reads a recipe page's JSON-LD (with an OpenGraph
   fallback), shows a preview, then saves only after confirmation. Remote
   requests are guarded against SSRF, and images are pulled through the same
@@ -105,9 +99,15 @@ npm run build
 php artisan serve
 ```
 
-`php artisan migrate --seed` creates the default categories and demo data. The
-demo seeder creates a local-only account: `test@example.com` / `password`.
-Change or delete it before exposing the instance.
+`php artisan migrate --seed` creates the default categories and a local-only
+starter account (`test@example.com` / `password`). To also load sample Filipino
+ingredients, products, recipes, and a weekly meal plan, run:
+
+```bash
+php artisan db:seed --class=DemoDataSeeder
+```
+
+Change or delete the starter account before exposing the instance.
 
 For asset hot reloading:
 
@@ -201,7 +201,7 @@ php artisan test
 
 Coverage focuses on business logic: recipe availability, quantity comparison,
 unit conversion, inventory aggregation, and meal plan assignment. The suite
-currently runs **153 tests / 423 assertions**.
+currently runs **188 tests / 614 assertions**.
 
 ---
 
@@ -220,7 +220,7 @@ Controllers stay thin; business rules live in services:
 | `RecipeImportService`       | Fetch a URL, parse JSON-LD/OpenGraph, build a draft     |
 | `IngredientLineParser`      | Split imported ingredient text into qty/unit/name       |
 
-Supported unit conversions: `kg ↔ g`, `L ↔ ml`, `tsp ↔ ml`, `tbsp ↔ ml`,
+Supported unit conversions: `kg ↔ g ↔ mg ↔ oz ↔ lb`, `L ↔ ml ↔ tsp ↔ tbsp ↔ cup`,
 `pcs ↔ pcs`. Anything else (e.g. `cloves → g`) is reported as needing manual
 review rather than guessed — no density conversions in this version.
 
@@ -272,11 +272,9 @@ tar czf kucena-source.tar.gz \
 
 ## Not implemented (by design)
 
-Recipe suggestions from available ingredients, grocery receipt OCR, barcode
-scanning, external image search, AI ingredient recognition, recipe scaling by
-servings, and pantry/freezer/fridge location tracking. See
-[PLANNED_PHASES.md](PLANNED_PHASES.md) for the phase checklist and
-[CHANGELOG.md](CHANGELOG.md) for release notes.
+Grocery receipt OCR, barcode scanning, external image search, and AI ingredient
+recognition. See [PLANNED_PHASES.md](PLANNED_PHASES.md) for the phase checklist
+and [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ---
 

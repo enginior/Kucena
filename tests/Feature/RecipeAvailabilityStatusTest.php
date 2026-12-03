@@ -164,4 +164,29 @@ class RecipeAvailabilityStatusTest extends TestCase
             ->assertSee($recipe->name)
             ->assertSee('Missing items');
     }
+
+    public function test_suggested_filter_prioritizes_recipes_using_expiring_ingredients(): void
+    {
+        $steady = $this->recipe('Steady Dish', [['Salt', 1, 'tsp']]);
+        $expiringDish = $this->recipe('Banana Fritters', [['Saba Banana', 2, 'pcs']]);
+        $unavailable = $this->recipe('No Stock Dish', [['Truffle', 1, 'pcs']]);
+
+        $this->addInventory('Salt', 10, 'tsp');
+        InventoryItem::create([
+            'user_id' => $this->user->id,
+            'ingredient_id' => Ingredient::where('name', 'Saba Banana')->first()->id,
+            'quantity' => 4,
+            'unit' => 'pcs',
+            'expiration_date' => now()->addDays(2),
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->get(route('recipes.index', ['filter' => 'suggested']))
+            ->assertOk()
+            ->assertSee('Uses expiring: Saba Banana')
+            ->assertDontSee($unavailable->name);
+
+        $orderedIds = $response->viewData('recipes')->pluck('id')->all();
+        $this->assertSame([$expiringDish->id, $steady->id], $orderedIds);
+    }
 }

@@ -76,5 +76,37 @@ class UnitConversionTest extends TestCase
     {
         $this->assertFalse($this->units->supports('kg', 'ml'));
         $this->assertFalse($this->units->supports('pcs', 'g'));
+        $this->assertFalse($this->units->supports('cup', 'g'));
+        $this->assertFalse($this->units->supports('oz', 'ml'));
+    }
+
+    public function test_converts_cup_to_ml_and_tbsp()
+    {
+        $this->assertEqualsWithDelta(240.0, $this->units->convert(1, 'cup', 'ml'), 0.001);
+        $this->assertEqualsWithDelta(1.0, $this->units->convert(240, 'ml', 'cup'), 0.001);
+        $this->assertEqualsWithDelta(16.0, $this->units->convert(1, 'cups', 'tbsp'), 0.001);
+    }
+
+    public function test_converts_mg_oz_and_lb_within_weight_family()
+    {
+        $this->assertEqualsWithDelta(0.5, $this->units->convert(500, 'mg', 'g'), 0.001);
+        $this->assertEqualsWithDelta(500.0, $this->units->convert(0.5, 'g', 'mg'), 0.001);
+        $this->assertEqualsWithDelta(28.3495, $this->units->convert(1, 'oz', 'g'), 0.001);
+        $this->assertEqualsWithDelta(453.5924, $this->units->convert(1, 'lb', 'g'), 0.001);
+        $this->assertEqualsWithDelta(0.9072, $this->units->convert(2, 'lbs', 'kg'), 0.001);
+    }
+
+    public function test_rejects_density_conversions_for_new_units()
+    {
+        $this->assertNull($this->units->convert(1, 'cup', 'g'));
+        $this->assertNull($this->units->convert(1, 'oz', 'ml'));
+    }
+
+    public function test_converts_piece_and_pieces_with_pcs()
+    {
+        $this->assertEqualsWithDelta(2.0, $this->units->convert(2, 'piece', 'pcs'), 0.001);
+        $this->assertEqualsWithDelta(3.0, $this->units->convert(3, 'pieces', 'pcs'), 0.001);
+        $this->assertEqualsWithDelta(4.0, $this->units->convert(4, 'pcs', 'piece'), 0.001);
+        $this->assertTrue($this->units->supports('piece', 'pcs'));
     }
 }
