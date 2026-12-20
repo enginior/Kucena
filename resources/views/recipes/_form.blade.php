@@ -37,6 +37,22 @@
         </div>
 
         <div>
+            <x-input-label for="source_name" :value="__('Source / Version (optional)')" />
+            <x-text-input id="source_name" name="source_name" type="text" maxlength="120" class="mt-1 block w-full"
+                          value="{{ old('source_name', $recipe->source_name ?? '') }}"
+                          placeholder="e.g. Panlasang Pinoy, Knorr PH, Mom's Version" />
+            <x-input-error class="mt-2" :messages="$errors->get('source_name')" />
+        </div>
+
+        <div>
+            <x-input-label for="source_url" :value="__('Source URL (optional)')" />
+            <x-text-input id="source_url" name="source_url" type="url" class="mt-1 block w-full"
+                          value="{{ old('source_url', $recipe->source_url ?? '') }}"
+                          placeholder="https://..." />
+            <x-input-error class="mt-2" :messages="$errors->get('source_url')" />
+        </div>
+
+        <div>
             <x-input-label for="servings" :value="__('Servings')" />
             <x-text-input id="servings" name="servings" type="number" min="1" class="mt-1 block w-full" value="{{ old('servings', $recipe->servings ?? '') }}" />
         </div>

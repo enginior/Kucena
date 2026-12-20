@@ -13,6 +13,8 @@ class Recipe extends Model
     protected $fillable = [
         'user_id',
         'name',
+        'source_name',
+        'source_url',
         'description',
         'image',
         'servings',

@@ -53,9 +53,19 @@
             </div>
         @endif
 
+        @if (($existingVersions ?? collect())->isNotEmpty())
+            <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+                <p class="font-medium">You already have {{ $existingVersions->count() }} {{ Str::plural('recipe', $existingVersions->count()) }} named "{{ $recipe->name }}".</p>
+                <p class="mt-1 text-amber-200/80">
+                    Existing {{ Str::plural('version', $existingVersions->count()) }}:
+                    {{ $existingVersions->map(fn ($existing) => $existing->source_name ?: 'no version label')->implode(', ') }}.
+                    Set the <span class="font-medium text-amber-100">Source / Version</span> field below so you can tell them apart.
+                </p>
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('recipes.import.store') }}" enctype="multipart/form-data">
             @csrf
-            <input type="hidden" name="source_url" value="{{ $draft['source_url'] }}">
             <input type="hidden" name="remote_image_url" value="{{ $draft['image'] }}">
 
             @if ($draft['image'])

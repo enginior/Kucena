@@ -264,6 +264,178 @@ class RecipeImportTest extends TestCase
             ->assertViewHas('availability', fn (array $a) => $a['total'] === 2 && $a['available_count'] === 2);
     }
 
+    public function test_import_service_extracts_source_name_with_fallbacks()
+    {
+        $importer = app(\App\Services\RecipeImportService::class);
+
+        $withOgSite = '<html><head><meta property="og:site_name" content="Panlasang Pinoy">'
+            .'<script type="application/ld+json">'
+            .json_encode(['@type' => 'Recipe', 'name' => 'Adobo', 'publisher' => ['@type' => 'Organization', 'name' => 'Publisher Org']])
+            .'</script></head><body></body></html>';
+
+        $this->assertSame(
+            'Panlasang Pinoy',
+            $importer->parse($withOgSite, 'https://www.panlasangpinoy.com/adobo')['source_name'],
+        );
+
+        $withPublisher = '<html><head><script type="application/ld+json">'
+            .json_encode(['@type' => 'Recipe', 'name' => 'Sinigang', 'publisher' => ['@type' => 'Organization', 'name' => 'Knorr Kitchen']])
+            .'</script></head><body></body></html>';
+
+        $this->assertSame(
+            'Knorr Kitchen',
+            $importer->parse($withPublisher, 'https://www.knorr.com/ph/r/sinigang')['source_name'],
+        );
+
+        $hostFallback = '<html><head><script type="application/ld+json">'
+            .json_encode(['@type' => 'Recipe', 'name' => 'Tinola'])
+            .'</script></head><body></body></html>';
+
+        $this->assertSame(
+            'kawalingpinoy.com',
+            $importer->parse($hostFallback, 'https://www.kawalingpinoy.com/tinola')['source_name'],
+        );
+    }
+
+    public function test_import_preview_warns_when_a_recipe_with_the_same_name_already_exists()
+    {
+        Recipe::create([
+            'user_id' => $this->user->id,
+            'name' => 'Chicken Adobo',
+            'source_name' => 'Panlasang Pinoy',
+        ]);
+
+        Http::fake([
+            'https://example.com/adobo' => Http::response($this->recipePage(), 200, ['Content-Type' => 'text/html']),
+        ]);
+
+        $this->actingAs($this->user)
+            ->post(route('recipes.import.preview'), ['url' => 'https://example.com/adobo'])
+            ->assertOk()
+            ->assertSee('You already have 1 recipe named "Chicken Adobo".', false)
+            ->assertSee('Panlasang Pinoy');
+    }
+
+    public function test_imported_recipe_persists_source_name_and_source_url()
+    {
+        $this->actingAs($this->user)
+            ->post(route('recipes.import.store'), [
+                'name' => 'Sinigang na Baboy',
+                'source_name' => 'Knorr PH',
+                'source_url' => 'https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408',
+                'ingredients' => [
+                    ['name' => 'Pork', 'quantity' => '1', 'unit' => 'kg', 'notes' => ''],
+                ],
+            ])
+            ->assertRedirect();
+
+        $recipe = Recipe::where('name', 'Sinigang na Baboy')->firstOrFail();
+
+        $this->assertSame('Knorr PH', $recipe->source_name);
+        $this->assertSame('https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408', $recipe->source_url);
+    }
+
+    public function test_preview_parses_pasted_html_with_explicit_source_url()
+    {
+        Http::fake();
+
+        $json = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'Recipe',
+            'name' => 'Sinigang na Baboy',
+            'recipeYield' => '6 servings',
+            'recipeIngredient' => [
+                '1 kg pork belly',
+                '1 pack sinigang mix',
+            ],
+            'recipeInstructions' => [
+                ['@type' => 'HowToStep', 'text' => 'Boil pork until tender.'],
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+
+        $html = '<html><head><meta property="og:site_name" content="Knorr PH">'
+            .'<script type="application/ld+json">'.$json.'</script></head><body></body></html>';
+
+        $this->actingAs($this->user)
+            ->post(route('recipes.import.preview'), [
+                'mode' => 'html',
+                'source_url' => 'https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408',
+                'html' => $html,
+            ])
+            ->assertOk()
+            ->assertSee('Sinigang na Baboy')
+            ->assertSee('Knorr PH')
+            ->assertSee('https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408')
+            ->assertSee('pork belly')
+            ->assertSee('Boil pork until tender.');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_preview_pasted_html_detects_canonical_url_when_source_url_is_omitted()
+    {
+        Http::fake();
+
+        $json = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'Recipe',
+            'name' => 'Sinigang na Baboy',
+            'recipeIngredient' => ['1 kg pork'],
+        ], JSON_UNESCAPED_SLASHES);
+
+        $html = '<html><head>'
+            .'<link rel="canonical" href="https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408">'
+            .'<script type="application/ld+json">'.$json.'</script>'
+            .'</head><body></body></html>';
+
+        $response = $this->actingAs($this->user)
+            ->post(route('recipes.import.preview'), [
+                'mode' => 'html',
+                'html' => $html,
+            ])
+            ->assertOk();
+
+        $draft = $response->viewData('draft');
+        $this->assertSame('https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408', $draft['source_url']);
+        $this->assertSame('knorr.com', $draft['source_name']);
+    }
+
+    public function test_preview_pasted_html_rejects_oversized_payload()
+    {
+        Http::fake();
+
+        $oversized = str_repeat('a', \App\Services\RecipeImportService::MAX_BYTES + 1);
+
+        $this->actingAs($this->user)
+            ->from(route('recipes.import.create'))
+            ->post(route('recipes.import.preview'), [
+                'mode' => 'html',
+                'html' => $oversized,
+            ])
+            ->assertRedirect(route('recipes.import.create'))
+            ->assertSessionHasErrors('html');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_preview_403_response_suggests_paste_html_fallback()
+    {
+        Http::fake([
+            'https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408' => Http::response('', 403),
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->from(route('recipes.import.create'))
+            ->post(route('recipes.import.preview'), [
+                'url' => 'https://www.knorr.com/ph/r/sinigang-na-baboy.html/214408',
+            ])
+            ->assertRedirect(route('recipes.import.create'))
+            ->assertSessionHasErrors('url');
+
+        $errors = session('errors');
+        $this->assertStringContainsString('Paste Page HTML', (string) $errors->first('url'));
+    }
+
     /**
      * A minimal recipe page with schema.org JSON-LD.
      */

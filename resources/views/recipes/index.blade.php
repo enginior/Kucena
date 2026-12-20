@@ -129,6 +129,9 @@
                                 <span class="text-xs px-2 py-0.5 rounded-full border shrink-0 {{ $statusCls }}">{{ $statusLabel }}</span>
                             @endif
                         </div>
+                        @if ($recipe->source_name)
+                            <p class="mt-0.5 text-xs font-medium text-emerald-400/90 truncate">{{ $recipe->source_name }}</p>
+                        @endif
                         <p class="mt-1 text-sm text-zinc-400 line-clamp-2">
                             {{ $recipe->description ?: 'No description.' }}
                         </p>

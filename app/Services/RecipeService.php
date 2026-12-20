@@ -21,6 +21,8 @@ class RecipeService
     {
         $recipe = $user->recipes()->create([
             'name' => $data['name'],
+            'source_name' => $this->nullableTrimmed($data['source_name'] ?? null),
+            'source_url' => $this->nullableTrimmed($data['source_url'] ?? null),
             'description' => $data['description'] ?? null,
             'servings' => $data['servings'] ?? null,
             'instructions' => $this->instructions($data['instructions'] ?? null),
@@ -41,6 +43,8 @@ class RecipeService
     {
         $fields = [
             'name' => $data['name'],
+            'source_name' => $this->nullableTrimmed($data['source_name'] ?? null),
+            'source_url' => $this->nullableTrimmed($data['source_url'] ?? null),
             'description' => $data['description'] ?? null,
             'servings' => $data['servings'] ?? null,
             'instructions' => $this->instructions($data['instructions'] ?? null),
@@ -113,6 +117,13 @@ class RecipeService
             ->reject(fn ($tag) => $tag === '')
             ->values()
             ->all();
+    }
+
+    protected function nullableTrimmed(?string $value): ?string
+    {
+        $trimmed = trim((string) $value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     /**

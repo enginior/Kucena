@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Exceptions\RecipeImportException;
 use App\Models\Ingredient;
 use App\Models\Recipe;
+use App\Models\User;
 use App\Services\RecipeImportService;
 use App\Services\RecipeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
@@ -28,30 +30,46 @@ class RecipeImportController extends Controller
     }
 
     /**
-     * Fetch the page, parse its recipe data, and show it for review before
-     * anything is saved.
+     * Fetch the page (or parse pasted HTML) and show the recipe draft for
+     * review before anything is saved.
      */
     public function preview(Request $request): View|RedirectResponse
     {
-        $data = $request->validate([
-            'url' => ['required', 'string', 'max:2048'],
-        ]);
+        if ($request->input('mode') === 'html') {
+            $data = $request->validate([
+                'html' => ['required', 'string'],
+                'source_url' => ['nullable', 'string', 'max:2048'],
+            ]);
 
-        try {
-            $draft = $this->importer->preview($data['url']);
-        } catch (RecipeImportException $exception) {
-            return back()->withInput()->withErrors(['url' => $exception->getMessage()]);
+            try {
+                $draft = $this->importer->previewHtml($data['html'], $data['source_url'] ?? null);
+            } catch (RecipeImportException $exception) {
+                return back()->withInput()->withErrors(['html' => $exception->getMessage()]);
+            }
+        } else {
+            $data = $request->validate([
+                'url' => ['required', 'string', 'max:2048'],
+            ]);
+
+            try {
+                $draft = $this->importer->preview($data['url']);
+            } catch (RecipeImportException $exception) {
+                return back()->withInput()->withErrors(['url' => $exception->getMessage()]);
+            }
         }
 
         return view('recipes.import-preview', [
             'draft' => $draft,
             'recipe' => new Recipe([
                 'name' => $draft['name'],
+                'source_name' => $draft['source_name'] ?? null,
+                'source_url' => $draft['source_url'] ?? null,
                 'description' => $draft['description'],
                 'servings' => $draft['servings'],
                 'instructions' => $draft['instructions'],
                 'tags' => $draft['tags'],
             ]),
+            'existingVersions' => $this->findExistingVersions($request->user(), $draft['name'] ?? ''),
             'ingredients' => collect($draft['ingredients']),
             'ingredientNames' => Ingredient::orderBy('name')->pluck('name'),
         ]);
@@ -66,6 +84,7 @@ class RecipeImportController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:190'],
+            'source_name' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string'],
             'servings' => ['nullable', 'integer', 'min:1'],
             'instructions' => ['nullable', 'string'],
@@ -76,7 +95,7 @@ class RecipeImportController extends Controller
             'ingredients.*.quantity' => ['nullable', 'numeric', 'min:0'],
             'ingredients.*.unit' => ['nullable', 'string', 'max:20'],
             'ingredients.*.notes' => ['nullable', 'string', 'max:500'],
-            'source_url' => ['nullable', 'string', 'max:2048'],
+            'source_url' => ['nullable', 'url:http,https', 'max:2048'],
             'remote_image_url' => ['nullable', 'string', 'max:2048'],
             'use_remote_image' => ['nullable', 'boolean'],
         ]);
@@ -119,6 +138,7 @@ class RecipeImportController extends Controller
 
         $draft = [
             'name' => (string) $request->input('name'),
+            'source_name' => $request->input('source_name'),
             'description' => $request->input('description'),
             'servings' => $request->input('servings'),
             'tags' => $this->tagList((string) $request->input('tags')),
@@ -133,14 +153,34 @@ class RecipeImportController extends Controller
             'draft' => $draft,
             'recipe' => new Recipe([
                 'name' => $draft['name'],
+                'source_name' => $draft['source_name'],
+                'source_url' => $draft['source_url'],
                 'description' => $draft['description'],
                 'servings' => $draft['servings'],
                 'instructions' => $instructions,
                 'tags' => $draft['tags'],
             ]),
+            'existingVersions' => $this->findExistingVersions($request->user(), (string) $request->input('name')),
             'ingredients' => $ingredients,
             'ingredientNames' => Ingredient::orderBy('name')->pluck('name'),
         ])->with('errors', (new ViewErrorBag)->put('default', new MessageBag($messages)));
+    }
+
+    /**
+     * Find any existing user recipes matching this recipe name (case-insensitive).
+     */
+    protected function findExistingVersions(User $user, string $name): Collection
+    {
+        $trimmed = trim($name);
+
+        if ($trimmed === '') {
+            return collect();
+        }
+
+        return $user->recipes()
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($trimmed)])
+            ->orderBy('source_name')
+            ->get(['id', 'name', 'source_name']);
     }
 
     /**

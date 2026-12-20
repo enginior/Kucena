@@ -13,6 +13,7 @@ All notable changes to KuCena are recorded here. The format follows
   - Inline `−` / `+` quick quantity adjustments with movement logging, plus Stock (`All`, `In Stock`, `Out of Stock`), Category (including subcategories), and Storage Location (`Pantry`, `Fridge`, `Freezer`) filters.
   - Product library search across `name`, `brand`, and `barcode`.
 - **Recipes**:
+  - Optional **Source / Version** label and **Source URL** link on recipes, displayed across recipe cards, detail pages, the Meal Planner picker/slots, and Recently Cooked, with `/recipes` search support.
   - Live servings scaling stepper (`−` / `+`) on recipe pages with scaled inventory deduction when cooking.
   - **Suggested** filter ranking recipes by available ingredients and boosting recipes that use ingredients expiring within 7 days.
   - Case-insensitive ingredient matching with form autocomplete (`datalist`) and visible per-ingredient notes on recipe detail pages.
@@ -25,6 +26,8 @@ All notable changes to KuCena are recorded here. The format follows
 - **About & Guide** (`/about`):
   - App overview and interactive 5-step kitchen guide.
 - **Recipe Import**:
+  - Auto-detect recipe source labels (`og:site_name`, Schema.org `publisher`, or hostname) and warn on preview when a recipe with the same name already exists.
+  - **Paste Page HTML** fallback tab on `/recipes/import` (with canonical/`og:url` detection and 403 switch prompt) for sites that block automated HTTP requests.
   - Extract parenthetical, comma, and trailing prep/cut descriptions into ingredient `notes` and match singular/plural ingredient names.
 - **Inventory** (defaults):
   - Pre-fill and fall back to each ingredient's Default Unit when adding stock, plus `piece`/`pieces` ↔ `pcs` conversion.

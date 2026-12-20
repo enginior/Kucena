@@ -50,7 +50,15 @@ class RecipeImportService
         }
 
         if (! $response->successful()) {
-            throw new RecipeImportException('That page returned HTTP '.$response->status().'.');
+            $status = $response->status();
+
+            if (in_array($status, [401, 403, 406, 429], true)) {
+                throw new RecipeImportException(
+                    'That page returned HTTP '.$status.'. This site may block automated fetches — try the Paste Page HTML tab instead.'
+                );
+            }
+
+            throw new RecipeImportException('That page returned HTTP '.$status.'.');
         }
 
         $body = $response->body();
@@ -66,6 +74,40 @@ class RecipeImportService
         }
 
         return $this->parse($body, $url);
+    }
+
+    /**
+     * Parse pasted recipe page HTML into a reviewable draft without fetching
+     * over the network.
+     *
+     * @throws RecipeImportException
+     */
+    public function previewHtml(string $html, ?string $sourceUrl = null): array
+    {
+        if (trim($html) === '') {
+            throw new RecipeImportException('Paste the recipe page HTML first.');
+        }
+
+        if (strlen($html) > self::MAX_BYTES) {
+            throw new RecipeImportException('That HTML is too large to import.');
+        }
+
+        $url = '';
+        $trimmedSource = trim((string) $sourceUrl);
+
+        if ($trimmedSource !== '') {
+            $normalized = UrlGuard::normalize($trimmedSource);
+
+            if (filter_var($normalized, FILTER_VALIDATE_URL) === false || ! preg_match('#^https?://#i', $normalized)) {
+                throw new RecipeImportException('That does not look like a valid source URL.');
+            }
+
+            $url = $normalized;
+        } else {
+            $url = $this->extractPageUrl($html);
+        }
+
+        return $this->parse($html, $url);
     }
 
     /**
@@ -87,12 +129,13 @@ class RecipeImportService
 
         return [
             'name' => $name,
+            'source_name' => $this->sourceName($html, $url, $schema),
             'description' => $this->nullableText($schema['description'] ?? null),
             'servings' => $this->servings($schema['recipeYield'] ?? null),
             'tags' => $this->tags($schema),
             'instructions' => $this->instructions($schema['recipeInstructions'] ?? null),
             'image' => $this->image($schema['image'] ?? null, $url),
-            'source_url' => $url,
+            'source_url' => $url !== '' ? $url : null,
             'ingredients' => $this->ingredients($schema['recipeIngredient'] ?? $schema['ingredients'] ?? []),
             'warning' => null,
         ];
@@ -165,12 +208,13 @@ class RecipeImportService
 
         return [
             'name' => $this->text($title ?? ''),
+            'source_name' => $this->sourceName($html, $url, null),
             'description' => $this->nullableText($description),
             'servings' => null,
             'tags' => [],
             'instructions' => [],
             'image' => $image ? UrlGuard::absolute($this->text($image), $url) : null,
-            'source_url' => $url,
+            'source_url' => $url !== '' ? $url : null,
             'ingredients' => [],
             'warning' => 'No structured recipe data was found on that page. Fill in the ingredients and steps below.',
         ];
@@ -344,6 +388,55 @@ class RecipeImportService
         }
 
         return UrlGuard::absolute($this->text($value), $base);
+    }
+
+    /**
+     * Derive a human-readable source label from og:site_name, JSON-LD publisher,
+     * or the page hostname.
+     */
+    protected function sourceName(string $html, string $url, ?array $schema = null): ?string
+    {
+        $name = $this->text($this->meta($html, 'og:site_name'));
+
+        if ($name === '' && $schema !== null) {
+            $publisher = $schema['publisher'] ?? null;
+
+            if (is_string($publisher)) {
+                $name = $this->text($publisher);
+            } elseif (is_array($publisher)) {
+                $name = $this->text($publisher['name'] ?? null);
+            }
+        }
+
+        if ($name === '') {
+            $host = parse_url($url, PHP_URL_HOST);
+
+            if (is_string($host) && $host !== '') {
+                $name = $this->text(preg_replace('/^www\./i', '', $host) ?? $host);
+            }
+        }
+
+        return $name === '' ? null : mb_substr($name, 0, 120);
+    }
+
+    /**
+     * Try to extract an http(s) canonical or og:url URL from raw HTML.
+     */
+    protected function extractPageUrl(string $html): string
+    {
+        $candidates = [
+            $this->meta($html, 'og:url'),
+            $this->firstMatch('/<link[^>]+rel=["\']canonical["\'][^>]+href=["\']([^"\']+)["\']/i', $html),
+            $this->firstMatch('/<link[^>]+href=["\']([^"\']+)["\'][^>]+rel=["\']canonical["\']/i', $html),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && filter_var($candidate, FILTER_VALIDATE_URL) !== false && preg_match('#^https?://#i', $candidate)) {
+                return $candidate;
+            }
+        }
+
+        return '';
     }
 
     /**

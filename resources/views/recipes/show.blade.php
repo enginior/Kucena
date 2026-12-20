@@ -3,9 +3,26 @@
 
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-2xl text-white leading-tight">
-                {{ $recipe->name }}
-            </h2>
+            <div>
+                <h2 class="font-semibold text-2xl text-white leading-tight">
+                    {{ $recipe->name }}
+                </h2>
+                @if ($recipe->source_name || $recipe->source_url)
+                    <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+                        @if ($recipe->source_name)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-xs font-medium">
+                                {{ $recipe->source_name }}
+                            </span>
+                        @endif
+                        @if ($recipe->source_url)
+                            <a href="{{ $recipe->source_url }}" target="_blank" rel="noopener noreferrer"
+                               class="text-xs text-emerald-400 hover:text-emerald-300 transition">
+                                Original recipe ↗
+                            </a>
+                        @endif
+                    </div>
+                @endif
+            </div>
             <div class="flex flex-wrap items-center gap-2">
                 <form method="POST" action="{{ route('recipes.cook', $recipe) }}"
                       x-data="{ scale: 1 }"

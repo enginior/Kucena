@@ -126,6 +126,9 @@
                                         @endphp
                                         <a href="{{ route('recipes.show', $plan->recipe) }}" class="block group">
                                             <div class="text-sm font-medium text-white leading-snug group-hover:text-emerald-300 line-clamp-2">{{ $plan->recipe->name }}</div>
+                                            @if ($plan->recipe->source_name)
+                                                <div class="text-[11px] text-zinc-400 truncate">{{ $plan->recipe->source_name }}</div>
+                                            @endif
                                         </a>
                                         <div class="mt-auto pt-1 flex items-center justify-between">
                                             <span class="text-[10px] text-zinc-500">
@@ -233,7 +236,7 @@
                         @forelse ($recipes as $recipe)
                             @php
                                 $a = $availability[$recipe->id] ?? ['available_count' => 0, 'total' => 0, 'ready' => false];
-                                $searchHaystack = strtolower($recipe->name.' '.implode(' ', $recipe->tags ?? []));
+                                $searchHaystack = strtolower($recipe->name.' '.($recipe->source_name ?? '').' '.implode(' ', $recipe->tags ?? []));
                             @endphp
                             <form method="POST" action="{{ route('meal-plan.store') }}"
                                   x-show="!picker.query.trim() || {{ Js::from($searchHaystack) }}.includes(picker.query.trim().toLowerCase())"
@@ -244,6 +247,9 @@
                                 <input type="hidden" name="meal_type" :value="picker.type">
                                 <div class="flex-1 min-w-0">
                                     <div class="text-sm font-medium text-white truncate">{{ $recipe->name }}</div>
+                                    @if ($recipe->source_name)
+                                        <div class="text-xs text-emerald-400/90 truncate">{{ $recipe->source_name }}</div>
+                                    @endif
                                     <div class="text-xs text-zinc-500">
                                         @if ($a['total'] > 0)
                                             {{ $a['available_count'] }}/{{ $a['total'] }} ingredients

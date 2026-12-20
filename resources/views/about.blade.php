@@ -94,7 +94,8 @@
                         <ul class="list-disc list-inside space-y-1 text-zinc-400">
                             <li>Reference generic ingredient names (like <em>Soy Sauce</em> or <em>Garlic</em>); autocomplete suggestions help avoid duplicates, and matching is case-insensitive.</li>
                             <li>Add quantities, units, optional prep notes (like <em>minced</em>), servings, comma-separated tags, and one instruction step per line.</li>
-                            <li>Imported recipes always open a preview screen first so you can review ingredients and steps before saving.</li>
+                            <li>Use optional <strong>Source / Version</strong> labels (e.g., <em>Panlasang Pinoy</em>, <em>Knorr PH</em>, <em>Mom's Version</em>) and <strong>Source URL</strong> links to tell apart multiple versions of the same dish across Recipes, the Meal Plan picker, and Recently Cooked.</li>
+                            <li>Imported recipes open a preview screen first (warning if a same-named recipe already exists) so you can review ingredients and steps before saving. If a site blocks direct requests (<code>HTTP 403</code>), switch to the <strong>Paste Page HTML</strong> tab (<kbd class="px-1 py-0.5 rounded bg-zinc-700 text-zinc-200">Ctrl+U</kbd> → <kbd class="px-1 py-0.5 rounded bg-zinc-700 text-zinc-200">Ctrl+A</kbd> → <kbd class="px-1 py-0.5 rounded bg-zinc-700 text-zinc-200">Ctrl+C</kbd>) to parse the page source directly.</li>
                         </ul>
                     </div>
                 </div>
@@ -176,7 +177,7 @@
                 <ul class="space-y-1.5 text-sm text-zinc-300">
                     <li><span class="text-zinc-500">Weight:</span> <code class="text-emerald-300">kg ↔ g ↔ mg ↔ oz ↔ lb</code></li>
                     <li><span class="text-zinc-500">Volume:</span> <code class="text-emerald-300">L ↔ ml ↔ tsp ↔ tbsp ↔ cup</code></li>
-                    <li><span class="text-zinc-500">Count:</span> <code class="text-emerald-300">pcs ↔ pc</code></li>
+                    <li><span class="text-zinc-500">Count:</span> <code class="text-emerald-300">pcs ↔ pc ↔ piece ↔ pieces</code></li>
                 </ul>
                 <p class="mt-3 text-xs text-zinc-500">
                     Cross-type or ingredient-density conversions (e.g., <em>cloves → g</em> or <em>bottle → ml</em>) are never guessed and are flagged for review.

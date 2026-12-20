@@ -34,13 +34,16 @@ accounting, or warehouse logic.
 
 ### Recipes
 
-- Name, description, image, servings (with live servings scaling and scaled stock deduction), tags, and ordered instruction steps.
+- Name, description, image, servings (with live servings scaling and scaled stock deduction), tags, ordered instruction steps, and optional **Source / Version** labels + **Source URL** links to distinguish multiple versions of the same dish across Recipes, the Meal Planner picker, and Recently Cooked (searchable on `/recipes`).
 - Ingredient lines with a generic ingredient reference (case-insensitive matching + autocomplete suggestions), quantity, unit, and notes.
 - Availability summary per recipe (`4 / 5 ingredients available`) with a per-ingredient checklist.
 - **Suggested** (expiring-first), **Ready to Cook**, **Almost Ready**, and **Favorites** filters.
 - **Cook now** logs a cooked entry and can optionally deduct the used (and scaled) quantities from inventory.
 - **Import from URL** — reads a recipe page's JSON-LD (with an OpenGraph
-  fallback), shows a preview, then saves only after confirmation. Remote
+  fallback), auto-detects the source label (`og:site_name`, Schema.org
+  `publisher`, or hostname), warns on preview when a same-named recipe already
+  exists, and saves only after confirmation. Includes a **Paste Page HTML**
+  fallback tab for sites that block automated fetches (`HTTP 403`). Remote
   requests are guarded against SSRF, and images are pulled through the same
   optimization pipeline.
 - Recently cooked history.
@@ -201,7 +204,7 @@ php artisan test
 
 Coverage focuses on business logic: recipe availability, quantity comparison,
 unit conversion, inventory aggregation, and meal plan assignment. The suite
-currently runs **188 tests / 614 assertions**.
+currently runs **197 tests / 662 assertions**.
 
 ---
 
@@ -217,11 +220,11 @@ Controllers stay thin; business rules live in services:
 | `ImageService`              | Validate, resize, convert, thumbnail, delete images     |
 | `RecipeService`             | Recipe CRUD, ingredient sync, favorites, cooking        |
 | `CookService`               | Log cooked entries and optional stock deduction         |
-| `RecipeImportService`       | Fetch a URL, parse JSON-LD/OpenGraph, build a draft     |
+| `RecipeImportService`       | Fetch a URL or parse pasted HTML (JSON-LD/OpenGraph) into a draft |
 | `IngredientLineParser`      | Split imported ingredient text into qty/unit/name       |
 
 Supported unit conversions: `kg ↔ g ↔ mg ↔ oz ↔ lb`, `L ↔ ml ↔ tsp ↔ tbsp ↔ cup`,
-`pcs ↔ pcs`. Anything else (e.g. `cloves → g`) is reported as needing manual
+`pcs ↔ pc ↔ piece ↔ pieces`. Anything else (e.g. `cloves → g`) is reported as needing manual
 review rather than guessed — no density conversions in this version.
 
 Key models: `User`, `Category`, `Ingredient`, `Product`, `InventoryItem`,

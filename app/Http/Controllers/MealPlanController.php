@@ -42,6 +42,7 @@ class MealPlanController extends Controller
             ->recipes()
             ->with('recipeIngredients.ingredient')
             ->orderBy('name')
+            ->orderBy('source_name')
             ->get();
 
         $availability = $this->availabilityMap($recipes, $request->user());

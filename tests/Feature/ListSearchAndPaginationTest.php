@@ -63,6 +63,28 @@ class ListSearchAndPaginationTest extends TestCase
             ->assertDontSee('Sinigang na Baboy');
     }
 
+    public function test_recipes_index_searches_by_source_name(): void
+    {
+        Recipe::create([
+            'user_id' => $this->user->id,
+            'name' => 'Sinigang na Baboy',
+            'source_name' => 'Panlasang Pinoy',
+            'servings' => 4,
+        ]);
+        Recipe::create([
+            'user_id' => $this->user->id,
+            'name' => 'Sinigang na Baboy',
+            'source_name' => 'Knorr PH',
+            'servings' => 4,
+        ]);
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.index', ['q' => 'Knorr']))
+            ->assertOk()
+            ->assertSee('Knorr PH')
+            ->assertDontSee('Panlasang Pinoy');
+    }
+
     public function test_recipes_search_does_not_leak_other_users_recipes(): void
     {
         $other = User::factory()->create();

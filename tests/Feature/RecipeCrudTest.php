@@ -233,4 +233,61 @@ class RecipeCrudTest extends TestCase
             ->assertSee('<datalist id="ingredient-suggestions">', false)
             ->assertSee('<option value="Calamansi">', false);
     }
+
+    public function test_recipe_source_name_and_url_persist_and_render_across_views()
+    {
+        $this->actingAs($this->user)
+            ->post(route('recipes.store'), [
+                'name' => 'Sinigang na Baboy',
+                'source_name' => "Mom's Version",
+                'source_url' => 'https://example.com/sinigang-mom',
+                'ingredients' => [
+                    ['name' => 'Pork Belly', 'quantity' => '1', 'unit' => 'kg'],
+                ],
+            ])
+            ->assertRedirect('/recipes');
+
+        $recipe = Recipe::where('name', 'Sinigang na Baboy')->firstOrFail();
+        $this->assertSame("Mom's Version", $recipe->source_name);
+        $this->assertSame('https://example.com/sinigang-mom', $recipe->source_url);
+
+        $this->actingAs($this->user)
+            ->put(route('recipes.update', $recipe), [
+                'name' => 'Sinigang na Baboy',
+                'source_name' => 'Gabi Version',
+                'source_url' => 'https://example.com/sinigang-gabi',
+                'ingredients' => [
+                    ['name' => 'Pork Belly', 'quantity' => '1', 'unit' => 'kg'],
+                ],
+            ])
+            ->assertRedirect(route('recipes.show', $recipe));
+
+        $recipe->refresh();
+        $this->assertSame('Gabi Version', $recipe->source_name);
+        $this->assertSame('https://example.com/sinigang-gabi', $recipe->source_url);
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.index'))
+            ->assertOk()
+            ->assertSee('Gabi Version');
+
+        $this->actingAs($this->user)
+            ->get(route('recipes.show', $recipe))
+            ->assertOk()
+            ->assertSee('Gabi Version')
+            ->assertSee('https://example.com/sinigang-gabi')
+            ->assertSee('Original recipe');
+
+        $this->actingAs($this->user)
+            ->post(route('meal-plan.store'), [
+                'recipe_id' => $recipe->id,
+                'meal_date' => today()->format('Y-m-d'),
+                'meal_type' => 'lunch',
+            ]);
+
+        $this->actingAs($this->user)
+            ->get(route('meal-plan.index'))
+            ->assertOk()
+            ->assertSee('Gabi Version');
+    }
 }

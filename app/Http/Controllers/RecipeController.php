@@ -35,11 +35,13 @@ class RecipeController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('source_name', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%")
                         ->orWhere('tags', 'like', "%{$search}%");
                 });
             })
             ->orderBy('name')
+            ->orderBy('source_name')
             ->get();
 
         $statuses = $this->availability->statuses($recipes, $request->user());
@@ -82,6 +84,8 @@ class RecipeController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
+            'source_name' => ['nullable', 'string', 'max:120'],
+            'source_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string'],
             'servings' => ['nullable', 'integer', 'min:1'],
             'instructions' => ['nullable', 'string'],
@@ -182,6 +186,8 @@ class RecipeController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
+            'source_name' => ['nullable', 'string', 'max:120'],
+            'source_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string'],
             'servings' => ['nullable', 'integer', 'min:1'],
             'instructions' => ['nullable', 'string'],

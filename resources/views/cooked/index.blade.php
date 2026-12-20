@@ -71,6 +71,9 @@
                                         <a href="{{ route('recipes.show', $recipe) }}" class="truncate font-medium text-white hover:text-emerald-400">
                                             {{ $recipe->name }}
                                         </a>
+                                        @if ($recipe->source_name)
+                                            <span class="ml-1.5 text-xs text-zinc-400">· {{ $recipe->source_name }}</span>
+                                        @endif
                                     @else
                                         <span class="truncate font-medium text-zinc-400">Deleted recipe</span>
                                     @endif
